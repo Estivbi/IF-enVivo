@@ -1,0 +1,27 @@
+# stibios.config.yml — configuración del kit para if-envivo
+# Formato plano `clave: valor`. Tras cambiarlo, ejecuta scripts/install.sh del kit
+# (o sync-all.sh) para regenerar .agents/rules/stibios-base.md, las skills y los agentes.
+
+# Módulos opcionales, separados por comas. Vacío = solo el núcleo.
+#   ui         DESIGN.md, reglas de diseño, tests de interfaz y MCP de Playwright
+#   seguridad  verificador de seguridad y su regla de revisión
+#   devops     reglas de CI e infraestructura
+modulos: ui,seguridad
+
+# Agentes por área (backend, frontend, devops): no | si
+# Por defecto un solo agente lleva cada ticket de principio a fin. Actívalo solo si
+# vas a trabajar en paralelo partes independientes con el contrato ya fijado.
+agentes_por_area: no
+
+# Dónde viven los tickets: none | jira | github | linear
+tracker: none
+prefijo_ticket: FOCOS       # sin tracker externo
+ticket_inicial: 1         # primer número a usar (sube si el tracker ya tiene tickets)
+
+# Ramas
+rama_principal: main
+formato_rama: "{ticket}/{descripcion}"
+
+# Commits y PRs
+firmas: prohibir          # prohibir | permitir firmas/atribuciones de herramienta
+quien_abre_pr: persona    # persona | agente

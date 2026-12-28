@@ -1,0 +1,3 @@
+# Codex: esta skill crea tickets fuera del repo, así que solo se usa cuando la persona la invoca ($exportar).
+policy:
+  allow_implicit_invocation: false
