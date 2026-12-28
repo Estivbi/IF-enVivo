@@ -1,75 +1,66 @@
 # FOCOS
 
-Detección automática de incendios a partir de datos satelitales (NASA FIRMS/VIIRS),
-mostrados en un mapa en tiempo casi real. Genérico: sin listas de incendios
-mantenidas a mano — todo sale de un pipeline de clustering espacio-temporal.
+Wildfires in Spain, detected automatically from satellite data (NASA FIRMS/VIIRS). No hand-kept fire lists.
 
-Pipeline de detección + API + frontend — genérico para cualquier incendio en
-España, sin listas mantenidas a mano.
+*Versión en español: [README.es.md](./README.es.md)*
 
-## Stack
+**Not an official alert. In an emergency, call 112.**
 
-- Next.js 15 + TypeScript + Tailwind + MapLibre GL
-- Drizzle ORM + Neon Postgres
-- NASA FIRMS (VIIRS NRT) + reverse geocoding con Nominatim
-- Vercel (hosting) + GitHub Actions (disparo del cron — ver ADR-0001)
+## Open agentic website: "Is there a fire nearby?"
 
-## Desarrollo local
+Live: https://focosif.vercel.app/agentes
+
+Pick a Spanish province capital, or share your location, and see the nearest detected fires and how old the data is.
+
+### How it works
+
+| Part | What it does |
+| --- | --- |
+| `guia` agent | Talks to the visitor, in their language |
+| `analista` agent | Reads the fire data |
+| `check_fires` site action | Computes distance and data age in code, not in the model |
+
+- The agents run in your browser with your own model key.
+- The page answers without a key; only the chat needs one.
+- For the assistant, your location is rounded to about 10 km first.
+- The assistant never picks a place you did not ask about.
+
+Network: [`focos.hocon`](./public/agentes/focos.hocon). Manifest: [`agent-manifest.json`](./public/agentes/agent-manifest.json).
+
+### Try it (testing instructions)
+
+1. Open https://focosif.vercel.app/agentes
+2. Pick a place and press the check button. No key needed. The page follows your browser language (English or Spanish).
+3. To chat, open **AI model settings**, connect a provider and ask: *Is there a fire near Valencia?*
+
+If there are no active fires that day, tick "Include fires already out".
+
+## Run it locally
 
 ```bash
 npm install
-cp .env.example .env.local   # rellenar FIRMS_MAP_KEY, DATABASE_URL, NOMINATIM_USER_AGENT, CRON_SECRET
-npm run db:push              # crea el esquema en Neon a partir de src/db/schema.ts
+cp .env.example .env.local   # FIRMS_MAP_KEY, DATABASE_URL, NOMINATIM_USER_AGENT, CRON_SECRET
+npm run db:push
 npm run dev
 ```
 
-- `npm test` — tests unitarios (clustering, parseo FIRMS, matching de eventos)
-- `npm run lint` — lint
-- `npm run build` — build de producción
-- `npm run db:studio` — explorar la base de datos con Drizzle Studio
+Checks: `npm test`, `npm run lint`.
 
-## Pipeline de ingesta
+## Stack
 
-`GET /api/cron/ingest` (protegido con `CRON_SECRET` vía `Authorization: Bearer`)
-hace fetch de FIRMS, filtra confianza baja, agrupa con DBSCAN
-(`src/lib/clustering.ts`), matchea contra `fire_events` existentes
-(`src/lib/matching.ts`), geocodifica de forma perezosa
-(`src/lib/geocode.ts`) y cierra eventos inactivos tras 24h sin puntos nuevos.
-El disparo cada 20 min corre por [GitHub Actions](./.github/workflows/cron-ingest.yml)
-en vez de Vercel Cron Jobs — el plan Hobby (gratis) de Vercel solo permite
-crons diarios, ver [ADR-0001](./docs/adr/0001-cron-scheduling.md). Requiere
-dos secrets en el repo (Settings → Secrets and variables → Actions):
+Next.js 15, TypeScript, Tailwind, MapLibre GL, Drizzle, Neon Postgres, Vercel. A GitHub Actions job ingests new satellite data every 20 minutes.
 
-- `CRON_SECRET` — el mismo valor que en las env vars de Vercel
-- `INGEST_URL` — la URL pública de producción, p.ej.
-  `https://focos.vercel.app/api/cron/ingest`
+## Public API
 
-Para probarlo en local sin esperar al cron:
+- `GET /api/fires` (`?status=active|all`): GeoJSON of fire events
+- `GET /api/fires/:id/points`: raw detections of one fire
 
-```bash
-curl -X POST http://localhost:3000/api/cron/ingest \
-  -H "Authorization: Bearer $CRON_SECRET"
-```
+CORS is open and requests are rate limited.
 
-## API pública
+## Data limits
 
-- `GET /api/fires` — GeoJSON de `fire_events` (`?status=active|all`)
-- `GET /api/fires/:id/points` — puntos crudos de un incendio concreto
+Satellite detections arrive 1 to 3 hours late and can be missed under dense cloud or smoke. A fire is only "active" or "past": no severity levels or predictions.
 
-Ambos permiten CORS desde cualquier origen. `/api/fires` incluye además
-`meta.generatedAt` y `meta.latestDetectionAt` (última detección guardada).
-Esta última no indica si la ingesta está funcionando.
+## Credits
 
-Ambos llevan rate limiting (60 req/min por IP) respaldado en la propia tabla
-`rate_limit_buckets` de Neon — sin servicio externo, gratis (`src/lib/rate-limit.ts`).
-La caché (`Cache-Control: s-maxage=60`) cubre el tráfico normal; el rate
-limit cubre a quien varía el query string para saltarse esa caché.
-
-## Notas de honestidad de datos
-
-Los hotspots satelitales tienen retraso de 1-3h y **nunca sustituyen** al
-aviso oficial del 112. El estado mostrado (`active`/`inactive`) es
-deliberadamente simple: solo indica si ha habido detecciones nuevas en las
-últimas 24h, sin inventar niveles de gravedad ni tendencias (ver ADR-0002
-y ADR-0004 en `docs/adr/`). VIIRS puede fallar bajo nubes densas o humo
-espeso.
+The browser runtime in `public/agentes/runtime/` is an unmodified copy from the `agentify-website` skill of [cognizant-ai-labs/agentic-web](https://github.com/cognizant-ai-labs/agentic-web), based on nsdeploy (Apache 2.0, see its `LICENSE.txt`). Fire data: NASA FIRMS. Geocoding: OpenStreetMap Nominatim.
