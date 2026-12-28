@@ -61,6 +61,7 @@ class Page {
     this.lang = navigator.language?.startsWith("es") ? "es" : "en";
     this.text = TEXT[this.lang];
     document.documentElement.lang = this.lang;
+    document.title = `FOCOS · ${this.text.title}`;
     for (const node of document.querySelectorAll("[data-text]")) {
       node.textContent = this.text[node.dataset.text];
     }

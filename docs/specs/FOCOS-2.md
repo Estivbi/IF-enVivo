@@ -1,6 +1,6 @@
 # FOCOS-2: web agéntica de FOCOS
 
-**Estado: pendiente de aprobación de Carol.** La rama no se fusiona hasta que la apruebe.
+**Estado: aprobada por Carol el 28 dic 2026.**
 
 ## Contexto
 Entrada al Open Agentic Web Challenge (11 ene 2027). El perfil pide una web estática con manifiesto, red Neuro SAN y el runtime de navegador de la skill `agentify-website`, copiado sin cambios.
