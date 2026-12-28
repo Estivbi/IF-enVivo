@@ -4,6 +4,10 @@ import { approximate, checkFires } from "./incendios.js";
 const TEXT = {
   es: {
     title: "¿Hay fuego cerca?",
+    choose: "Elige un lugar",
+    ready: "Asistente listo.",
+    needsKey: "Añade la clave de tu proveedor en los ajustes del modelo, más abajo.",
+    broken: "El asistente no ha cargado. Puedes usar la página igualmente.",
     intro: "Incendios detectados por satélite en España. No es un aviso oficial: en una emergencia, llama al 112.",
     place: "Lugar",
     mine: "Mi ubicación",
@@ -23,6 +27,14 @@ const TEXT = {
   },
   en: {
     title: "Is there a fire nearby?",
+    choose: "Pick a place",
+    ready: "Assistant ready.",
+    needsKey: "Add your AI provider key in the model settings below.",
+    broken: "The assistant could not load. You can still use the page.",
+    errors: {
+      place: "Pick a place or share your location first.",
+      data: "The fire data is not available right now.",
+    },
     intro: "Satellite-detected wildfires in Spain. Not an official alert: in an emergency, call 112.",
     place: "Place",
     mine: "My location",
@@ -56,7 +68,8 @@ class Page {
     for (const capital of CAPITALES) {
       this.select.add(new Option(capital.name, capital.id));
     }
-    this.select.value = "madrid";
+    this.select.add(new Option(this.text.choose, ""), 0);
+    this.select.value = "";
     document.querySelector("#share").addEventListener("click", () => this.share());
     document.querySelector("#query").addEventListener("submit", (event) => {
       event.preventDefault();
@@ -102,7 +115,7 @@ class Page {
   }
 
   render(result) {
-    if (!result.ok) return this.show(result.reason);
+    if (!result.ok) return this.show(this.text.errors?.[result.code] ?? result.reason);
     const list = document.createElement("ul");
     for (const fire of result.fires) {
       const where = [fire.municipality, fire.province].filter(Boolean).join(", ") || "España";

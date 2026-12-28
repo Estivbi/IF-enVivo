@@ -81,8 +81,22 @@ const nextConfig: NextConfig = {
       },
       {
         // Artefactos públicos de la red: otras webs los descargan desde el navegador.
-        source: "/agentes/:file(agent-manifest.json|focos.network.json|links.json)",
+        source: "/agentes/:file(agent-manifest.json|focos.network.json|links.json|agent-mcp.json)",
         headers: [{ key: "Access-Control-Allow-Origin", value: "*" }],
+      },
+      {
+        source: "/agentes/.well-known/:file*",
+        headers: [{ key: "Access-Control-Allow-Origin", value: "*" }],
+      },
+      {
+        // Aislamiento que pide la guía del runtime para su worker.
+        source: "/agentes/runtime/sandbox-worker.js",
+        headers: [
+          {
+            key: "Content-Security-Policy",
+            value: "default-src 'none'; script-src blob:; connect-src 'none'; worker-src 'none'",
+          },
+        ],
       },
       {
         source: "/embed/:path*",

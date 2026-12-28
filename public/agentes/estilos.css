@@ -38,3 +38,8 @@ button.primary { background: var(--accent-strong); border-color: var(--accent-st
 #agent-app .ns-anode,
 #agent-app .ns-widget,
 #agent-app .ns-tbox { background: var(--surface); }
+/* Objetivos táctiles de 44 px (DESIGN.md). */
+main > p > a { display: inline-block; min-height: 2.75rem; line-height: 2.75rem; }
+#agent-app input:not([type="checkbox"], [type="radio"]),
+#agent-app select,
+#agent-app summary { min-height: 2.75rem; }

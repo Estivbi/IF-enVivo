@@ -43,7 +43,7 @@ export function approximate(origin) {
   return origin && [Math.round(origin[0] * 10) / 10, Math.round(origin[1] * 10) / 10];
 }
 
-const failure = (reason) => ({ ok: false, reason, notice: NOTICE });
+const failure = (reason, code = "data") => ({ ok: false, code, reason, notice: NOTICE });
 
 /**
  * @param {object} options
@@ -55,7 +55,7 @@ const failure = (reason) => ({ ok: false, reason, notice: NOTICE });
  */
 export async function checkFires({ origin, includePast = false, fetchFn = (url) => fetch(url), now = new Date() }) {
   if (!origin) {
-    return failure("Falta el lugar: elige una capital o comparte tu ubicación en la página.");
+    return failure("Falta el lugar: elige una capital o comparte tu ubicación en la página.", "place");
   }
   let data;
   try {

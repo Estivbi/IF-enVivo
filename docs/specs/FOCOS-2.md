@@ -16,7 +16,7 @@ Ayuntamiento de prueba, consentimiento entre orígenes y vídeo (FOCOS-3 en adel
 
 ## Contratos
 - Lee `GET /api/fires` y `?status=all` (incluye apagados; se etiquetan como pasados).
-- `website_check_fires({ place?, includePast? })`, efecto `read`. `place` es `"mi-ubicacion"` o el id de una capital. Devuelve como máximo 3 incendios con `municipality`, `province`, `status`, `distanceKm` entero y `lastDetectedAt`, más `latestDetectionAt`, `dataAgeHours`, `includesPast` y `notice`. Nunca devuelve coordenadas, y con `mi-ubicacion` las distancias del asistente se calculan desde un punto redondeado a 0,1°.
+- `website_check_fires({ place, includePast? })`, efecto `read`. `place` es `"mi-ubicacion"` o el id de una capital. Devuelve como máximo 3 incendios con `municipality`, `province`, `status`, `distanceKm` entero y `lastDetectedAt`, más `ok`, `place`, `latestDetectionAt`, `dataAgeHours`, `includesPast` y `notice`. Nunca devuelve coordenadas, y con `mi-ubicacion` las distancias del asistente se calculan desde un punto redondeado a 0,1°.
 
 ## Criterios de aceptación
 1. Dado un lugar y varios incendios, entonces salen ordenados por distancia, como máximo 3.
@@ -28,3 +28,4 @@ Ayuntamiento de prueba, consentimiento entre orígenes y vídeo (FOCOS-3 en adel
 7. Dado el manifiesto y la red, entonces hay dos agentes, `analista` usa `website_check_fires` y `build_network.mjs --check` pasa.
 8. Dada la ubicación de la persona, entonces el asistente trabaja con ella redondeada a 0,1°.
 9. Dado un incendio mal formado, entonces devuelve `ok: false`.
+10. Dada una consulta del asistente sin lugar válido, entonces no responde con otro lugar: `place` es obligatorio y la página no preselecciona ninguno.
