@@ -4,6 +4,7 @@ import { z } from "zod";
 const MAX_BODY_BYTES = 64 * 1024;
 const MAX_OUTPUT_TOKENS = 2048;
 const PER_IP_PER_MINUTE = 20;
+const PER_IP_PER_DAY = 100;
 const TOTAL_PER_DAY = 500;
 const DEFAULT_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai";
 const DEFAULT_MODEL = "models/gemini-3.8-flash";
@@ -67,6 +68,7 @@ export async function handleChat(req: Request, { env, limit, ip = "unknown", fet
   // Primero la IP: quien se pasa no consume el cupo diario de los demás.
   const busy = `El asistente ha llegado a su límite gratuito. ${OWN_KEY}`;
   if (!(await limit(`llm:ip:${ip}`, PER_IP_PER_MINUTE, 60_000)).allowed) return refuse(429, busy);
+  if (!(await limit(`llm:ipday:${ip}`, PER_IP_PER_DAY, 86_400_000)).allowed) return refuse(429, busy);
   if (!(await limit("llm:total", TOTAL_PER_DAY, 86_400_000)).allowed) return refuse(429, busy);
 
   const upstream = await fetchFn(`${env.LLM_BASE_URL || DEFAULT_BASE_URL}/chat/completions`, {

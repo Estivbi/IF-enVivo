@@ -119,8 +119,7 @@ export default function AvisoLegalPage() {
           <section>
             <h2 className="mb-3 text-lg font-semibold text-white">5. Privacidad y cookies</h2>
             <p>
-              FOCOS <strong className="text-white">no recoge datos personales</strong> de los
-              usuarios. No existe registro de usuarios, formularios de contacto ni sistemas
+              FOCOS <strong className="text-white">no tiene cuentas de usuario</strong>. No existe registro de usuarios, formularios de contacto ni sistemas
               de identificación.
             </p>
             <p className="mt-3">
@@ -131,6 +130,11 @@ export default function AvisoLegalPage() {
             <p className="mt-3">
               Las consultas realizadas al servidor para obtener datos de incendios no contienen
               información de identificación personal.
+            </p>
+            <p className="mt-3">
+              Si usas el asistente, tus mensajes y el resultado de la consulta se envían al
+              proveedor del modelo de lenguaje: no escribas datos personales. Para limitar el
+              abuso, el servidor guarda tu dirección IP junto a un contador de peticiones.
             </p>
           </section>
 

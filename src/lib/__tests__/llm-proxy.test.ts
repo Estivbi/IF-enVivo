@@ -66,7 +66,19 @@ describe("FOCOS-5: proxy del modelo", () => {
     expect(response.status).toBe(429);
     expect(response.headers.get("content-type")).toContain("text/plain");
     expect(calls[0].slice(1)).toEqual([20, 60_000]);
-    expect(calls[1]).toEqual(["llm:total", 500, 86_400_000]);
+    expect(calls[1].slice(1)).toEqual([100, 86_400_000]);
+    expect(calls[2]).toEqual(["llm:total", 500, 86_400_000]);
+  });
+
+  it("una IP limitada no gasta el cupo de los demás", async () => {
+    const keys: string[] = [];
+    const limit = async (key: string) => {
+      keys.push(key);
+      return { allowed: false, count: 21 };
+    };
+    const response = await handleChat(request(), { env, limit, ip: "1.2.3.4", fetchFn: provider() });
+    expect(response.status).toBe(429);
+    expect(keys).toEqual(["llm:ip:1.2.3.4"]);
   });
 
   it("sin clave del servidor responde 503", async () => {

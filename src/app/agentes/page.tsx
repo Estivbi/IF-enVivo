@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import Image from "next/image";
-import Link from "next/link";
 import Script from "next/script";
 import "./agentes.css";
 
@@ -26,8 +25,8 @@ export default function AgentesPage() {
             <span className="text-lg font-semibold text-white">FOCOS</span>
           </a>
           <nav className="flex gap-4 text-sm text-gray-400">
-            <Link href="/sobre" className="flex min-h-11 items-center hover:text-gray-200">Sobre</Link>
-            <Link href="/aviso-legal" className="flex min-h-11 items-center hover:text-gray-200">Aviso legal</Link>
+            <a href="/sobre" className="flex min-h-11 items-center hover:text-gray-200">Sobre</a>
+            <a href="/aviso-legal" className="flex min-h-11 items-center hover:text-gray-200">Aviso legal</a>
           </nav>
         </div>
       </header>
