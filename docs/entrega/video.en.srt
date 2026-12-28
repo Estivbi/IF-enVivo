@@ -1,0 +1,29 @@
+1
+00:00:00,000 --> 00:00:12,000
+I'm Carol. I built FOCOS, a map of wildfires
+in Spain based on satellite data.
+
+2
+00:00:12,000 --> 00:00:25,000
+When you see smoke, you want to know two things:
+how far the fire is, and how old the data is.
+
+3
+00:00:25,000 --> 00:00:45,000
+I pick a place and check. No key is needed:
+distance and data age are computed by code.
+
+4
+00:00:45,000 --> 00:01:15,000
+I can also ask. Two agents work in my browser:
+one talks to me, the other reads the data.
+
+5
+00:01:15,000 --> 00:01:30,000
+If I ask about a place it doesn't know,
+it won't guess: it asks me to pick another.
+
+6
+00:01:30,000 --> 00:01:45,000
+My location is rounded before the assistant sees it.
+This is not an official alert: in an emergency, call 112.
