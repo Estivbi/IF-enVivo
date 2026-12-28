@@ -47,9 +47,9 @@ export async function GET(req: NextRequest) {
       ? await db.select().from(fireEvents).where(eq(fireEvents.status, "active"))
       : await db.select().from(fireEvents);
 
-  // Última detección de toda la base (no solo de los activos): permite a quien
-  // consume la API avisar de que los datos están atrasados en vez de concluir
-  // "no hay incendios".
+  // Última detección guardada (no solo de los activos). No es la hora de la
+  // última ingesta: una fecha antigua puede ser que no haya fuego o que el cron
+  // esté parado.
   const [{ latest }] = await db
     .select({ latest: max(fireEvents.lastDetectedAt) })
     .from(fireEvents);

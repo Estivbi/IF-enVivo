@@ -25,8 +25,8 @@ Un solo agente lleva cada ticket de principio a fin (spec, tests, código y docu
 
 | Agente | Tipo | Cuándo se usa | Escribe |
 |---|---|---|---|
-| pr-reviewer | Verificador | Antes de abrir la PR, con contexto limpio | No (solo informa; en Claude Code lo impone `.claude/hooks/solo-lectura.sh`) |
-| seguridad | Verificador | Antes de la PR si hay auth, datos, secretos o acciones externas | No (solo informa; en Claude Code lo impone `.claude/hooks/solo-lectura.sh`) |
+| pr-reviewer | Verificador | Antes de abrir la PR, con contexto limpio | No (solo informa; el hook de solo lectura aún no está conectado) |
+| seguridad | Verificador | Antes de la PR si hay auth, datos, secretos o acciones externas | No (solo informa; el hook de solo lectura aún no está conectado) |
 
 Quita las filas que el proyecto no use. `seguridad` existe si su módulo está activo; los agentes por área, solo con `agentes_por_area: si` en `stibios.config.yml`.
 

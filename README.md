@@ -57,8 +57,8 @@ curl -X POST http://localhost:3000/api/cron/ingest \
 - `GET /api/fires/:id/points` — puntos crudos de un incendio concreto
 
 Ambos permiten CORS desde cualquier origen. `/api/fires` incluye además
-`meta.generatedAt` y `meta.latestDetectionAt` (última detección guardada),
-para que el consumidor pueda avisar si los datos están atrasados.
+`meta.generatedAt` y `meta.latestDetectionAt` (última detección guardada).
+Esta última no indica si la ingesta está funcionando.
 
 Ambos llevan rate limiting (60 req/min por IP) respaldado en la propia tabla
 `rate_limit_buckets` de Neon — sin servicio externo, gratis (`src/lib/rate-limit.ts`).
