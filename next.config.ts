@@ -23,7 +23,23 @@ const ContentSecurityPolicy = [...BASE_CSP_DIRECTIVES, "frame-ancestors 'none'"]
 // deny-all.
 const EmbedContentSecurityPolicy = [...BASE_CSP_DIRECTIVES, "frame-ancestors *"].join("; ");
 
+// /agentes: el visitante elige su proveedor de modelos (BYOK), así que
+// connect-src admite https:; los scripts solo pueden ser propios.
+const AgentsContentSecurityPolicy = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data:",
+  "connect-src 'self' https:",
+  "worker-src 'self' blob:",
+  "frame-src 'self'",
+  "frame-ancestors 'none'",
+].join("; ");
+
 const nextConfig: NextConfig = {
+  async redirects() {
+    return [{ source: "/agentes", destination: "/agentes/index.html", permanent: false }];
+  },
   async headers() {
     return [
       {
@@ -54,6 +70,16 @@ const nextConfig: NextConfig = {
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           { key: "Content-Security-Policy", value: ContentSecurityPolicy },
         ],
+      },
+      {
+        // Va después de la regla general: la última CSP gana.
+        source: "/agentes/:path*",
+        headers: [{ key: "Content-Security-Policy", value: AgentsContentSecurityPolicy }],
+      },
+      {
+        // Artefactos públicos de la red: otras webs los descargan desde el navegador.
+        source: "/agentes/:file(agent-manifest.json|focos.network.json|links.json)",
+        headers: [{ key: "Access-Control-Allow-Origin", value: "*" }],
       },
       {
         source: "/embed/:path*",

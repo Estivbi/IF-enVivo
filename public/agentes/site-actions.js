@@ -1,0 +1,24 @@
+import { App } from "./script.js";
+import { CAPITALES } from "./capitales.js";
+
+export function registerActions(actions) {
+  actions.register({
+    name: "check_fires",
+    description:
+      "Nearest wildfires to a place in Spain from satellite data, with distance in km and data age. Call it for every question about fires near a place. Omit place to use the one chosen on the page. It never returns coordinates.",
+    effect: "read",
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        place: {
+          type: "string",
+          enum: ["mi-ubicacion", ...CAPITALES.map((c) => c.id)],
+          description: "Province capital id, or mi-ubicacion for the location the visitor shared on the page.",
+        },
+        includePast: { type: "boolean", description: "true only if the visitor asks about past fires." },
+      },
+    },
+    execute: (args) => App.page.query(args),
+  });
+}

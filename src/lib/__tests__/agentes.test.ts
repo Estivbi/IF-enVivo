@@ -20,7 +20,7 @@ const collection = {
     fire("Lejos", 2.17, 41.38),
     fire("Cerca", -3.7, 40.5),
     fire("Media", -4.0, 40.0),
-    fire("Muy lejos", -8.4, 43.3),
+    fire("Muy lejos", -16.25, 28.46),
   ],
 };
 

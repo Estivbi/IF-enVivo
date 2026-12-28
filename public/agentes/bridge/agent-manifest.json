@@ -1,0 +1,10 @@
+{
+  "networks": [
+    {
+      "name": "focos"
+    }
+  ],
+  "actions": {
+    "version": 1
+  }
+}

@@ -18,6 +18,8 @@ const eslintConfig = [
       "out/**",
       "build/**",
       "next-env.d.ts",
+      // Copia sin cambios del runtime oficial y archivos que genera su build.
+      "public/agentes/runtime/**",
     ],
   },
 ];
