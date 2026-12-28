@@ -20,6 +20,12 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
+        // API pública de solo lectura: otros orígenes (agentes en el
+        // navegador) pueden leerla, incluidos sus errores 400/429.
+        source: "/api/fires/:path*",
+        headers: [{ key: "Access-Control-Allow-Origin", value: "*" }],
+      },
+      {
         source: "/(.*)",
         headers: [
           { key: "X-Content-Type-Options", value: "nosniff" },
