@@ -6,3 +6,6 @@
 
 ## En revisión: FOCOS-2
 Web agéntica en `public/agentes/` (rama `focos-2/web-agentica`), pendiente de aprobar la spec. Siguiente: FOCOS-3, ayuntamiento de prueba en otro origen.
+
+## En revisión: FOCOS-5
+Asistente sin clave y `/agentes` dentro del diseño de FOCOS. Falta `LLM_API_KEY` en Vercel. Siguiente: FOCOS-3.

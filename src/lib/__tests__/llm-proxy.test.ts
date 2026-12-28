@@ -21,7 +21,7 @@ function request(payload: unknown = body, headers: Record<string, string> = {}) 
 }
 
 const allow = async () => ({ allowed: true, count: 1 });
-const provider = () => vi.fn(async (_url: string, _init: RequestInit) => new Response("data: [DONE]\n\n"));
+const provider = () => vi.fn<(url: string, init: RequestInit) => Promise<Response>>(async () => new Response("data: [DONE]\n\n"));
 
 describe("FOCOS-5: proxy del modelo", () => {
   it("fija modelo, clave y límite de salida", async () => {

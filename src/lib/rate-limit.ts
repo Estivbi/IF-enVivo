@@ -11,8 +11,12 @@ export type RateLimitResult = { allowed: boolean; count: number };
  * service needed. Atomic upsert: resets the counter once the window has
  * elapsed, otherwise increments it, in a single round trip.
  */
-export async function checkRateLimit(key: string): Promise<RateLimitResult> {
-  const windowStartThreshold = new Date(Date.now() - WINDOW_MS).toISOString();
+export async function checkRateLimit(
+  key: string,
+  max = MAX_REQUESTS_PER_WINDOW,
+  windowMs = WINDOW_MS,
+): Promise<RateLimitResult> {
+  const windowStartThreshold = new Date(Date.now() - windowMs).toISOString();
 
   const result = await db.execute<{ count: number }>(sql`
     INSERT INTO rate_limit_buckets (key, count, window_start)
@@ -32,7 +36,7 @@ export async function checkRateLimit(key: string): Promise<RateLimitResult> {
   `);
 
   const count = Number(result.rows[0]?.count ?? 0);
-  return { allowed: count <= MAX_REQUESTS_PER_WINDOW, count };
+  return { allowed: count <= max, count };
 }
 
 export function clientIp(req: Request): string {

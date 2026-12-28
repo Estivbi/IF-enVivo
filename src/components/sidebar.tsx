@@ -147,6 +147,12 @@ export function Sidebar({
         >
           {locating ? "Buscando tu ubicación…" : userLocation ? "Actualizar mi ubicación" : "📍 Incendios cerca de mí"}
         </button>
+        <a
+          href="/agentes"
+          className="mt-2 flex min-h-11 w-full items-center justify-center rounded border border-gray-600 text-xs font-medium text-gray-200 transition hover:bg-gray-700 focus-visible:outline-2 focus-visible:outline-orange-300"
+        >
+          Preguntar al asistente
+        </a>
         {locationError && (
           <p role="alert" className="mt-1.5 text-xs text-red-300">
             {locationError}

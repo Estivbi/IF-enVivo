@@ -6,6 +6,7 @@ const TEXT = {
     title: "¿Hay fuego cerca?",
     choose: "Elige un lugar",
     ready: "Asistente listo.",
+    greeting: "Pregúntame si hay fuego cerca de una capital de provincia o de tu ubicación.",
     needsKey: "Añade la clave de tu proveedor en los ajustes del modelo, más abajo.",
     broken: "El asistente no ha cargado. Puedes usar la página igualmente.",
     intro: "Incendios detectados por satélite en España. No es un aviso oficial: en una emergencia, llama al 112.",
@@ -22,13 +23,14 @@ const TEXT = {
     km: (f) => `a ${f.distanceKm} km`,
     denied: "No se ha podido obtener tu ubicación. Elige una capital.",
     ask: "Preguntar al asistente",
-    note: "Tus mensajes y el resultado de la consulta van al proveedor de modelos que elijas. Tu ubicación se redondea a unos 10 km antes de calcular lo que ve el asistente. La clave se guarda en este navegador: usa una con límite de gasto.",
+    note: "Tus mensajes y el resultado de la consulta van al proveedor del modelo (por defecto, Google). Tu ubicación se redondea a unos 10 km antes de calcular lo que ve el asistente. No necesitas clave.",
     loading: "Consultando…",
   },
   en: {
     title: "Is there a fire nearby?",
     choose: "Pick a place",
     ready: "Assistant ready.",
+    greeting: "Ask me if there is a fire near a province capital or your location.",
     needsKey: "Add your AI provider key in the model settings below.",
     broken: "The assistant could not load. You can still use the page.",
     errors: {
@@ -49,7 +51,7 @@ const TEXT = {
     km: (f) => `${f.distanceKm} km away`,
     denied: "Your location is not available. Pick a capital.",
     ask: "Ask the assistant",
-    note: "Your messages and the query result go to the model provider you choose. Your location is rounded to about 10 km before computing what the assistant sees. The key is saved in this browser: use one with a spending limit.",
+    note: "Your messages and the query result go to the model provider (Google by default). Your location is rounded to about 10 km before computing what the assistant sees. No key needed.",
     loading: "Checking…",
   },
 };
