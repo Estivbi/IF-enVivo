@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { checkFires, nearestFires } from "../../../public/agentes/incendios.js";
+import { approximate, checkFires, nearestFires } from "../../../public/agentes/incendios.js";
 
 const NOW = new Date("2027-01-05T12:00:00Z");
 const HOME: [number, number] = [-3.7038, 40.4168];
@@ -30,6 +30,18 @@ describe("FOCOS-2: cálculo de incendios cercanos", () => {
   it("ordena por distancia y devuelve como máximo 3", () => {
     const names = nearestFires(collection.features, HOME).map((f) => f.municipality);
     expect(names).toEqual(["Cerca", "Media", "Lejos"]);
+  });
+
+  it("redondea la ubicación que ve el asistente", () => {
+    expect(approximate([-3.70379, 40.41678])).toEqual([-3.7, 40.4]);
+    expect(approximate(null)).toBeNull();
+  });
+
+  it("con un incendio mal formado no lanza ni inventa", async () => {
+    const broken = { ...collection, features: [{ type: "Feature" }] };
+    const result = await checkFires({ origin: HOME, fetchFn: ok(broken), now: NOW });
+    expect(result.ok).toBe(false);
+    expect(result.fires).toBeUndefined();
   });
 
   it("calcula la antigüedad del dato en horas enteras", async () => {
