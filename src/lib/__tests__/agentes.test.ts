@@ -97,8 +97,8 @@ describe("FOCOS-2: acción del sitio", () => {
     const query = vi.fn(async () => ({ ok: true }));
     vi.doMock("../../../public/agentes/script.js", () => ({ App: { page: { query } } }));
     const { registerActions } = await import("../../../public/agentes/site-actions.js");
-    let action: any;
-    registerActions({ register: (definition: unknown) => (action = definition) });
+    let action!: { inputSchema: { required: string[] }; execute: (args: object) => Promise<unknown> };
+    registerActions({ register: (definition: typeof action) => (action = definition) });
     expect(action.inputSchema.required).toEqual(["place"]);
     await action.execute({ place: "mi-ubicacion" });
     expect(query).toHaveBeenCalledWith({ place: "mi-ubicacion", coarse: true });
