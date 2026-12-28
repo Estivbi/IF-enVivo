@@ -1,0 +1,89 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it, vi } from "vitest";
+import { handleChat } from "../llm-proxy";
+
+const env = { LLM_API_KEY: "secreta" };
+const body = {
+  model: "otro-modelo",
+  messages: [{ role: "user", content: "hola" }],
+  tools: [{ type: "function", function: { name: "analista" } }],
+  stream: true,
+  max_tokens: 999999,
+  n: 8,
+};
+
+function request(payload: unknown = body, headers: Record<string, string> = {}) {
+  return new Request("https://focos.test/api/llm/v1/chat/completions", {
+    method: "POST",
+    headers: { origin: "https://focos.test", authorization: "Bearer visitante", ...headers },
+    body: typeof payload === "string" ? payload : JSON.stringify(payload),
+  });
+}
+
+const allow = async () => ({ allowed: true, count: 1 });
+const provider = () => vi.fn(async (_url: string, _init: RequestInit) => new Response("data: [DONE]\n\n"));
+
+describe("FOCOS-5: proxy del modelo", () => {
+  it("fija modelo, clave y límite de salida", async () => {
+    const fetchFn = provider();
+    const response = await handleChat(request(), { env, limit: allow, fetchFn });
+    expect(response.status).toBe(200);
+    const [url, init] = fetchFn.mock.calls[0];
+    expect(url).toBe("https://generativelanguage.googleapis.com/v1beta/openai/chat/completions");
+    expect(new Headers(init.headers).get("authorization")).toBe("Bearer secreta");
+    const sent = JSON.parse(String(init.body));
+    expect(sent.model).toBe("models/gemini-3.8-flash");
+    expect(sent.max_tokens).toBe(2048);
+    expect(sent.n).toBeUndefined();
+  });
+
+  it.each([
+    ["no es JSON", "hola", 400],
+    ["sin mensajes", { messages: [] }, 400],
+    ["herramienta ajena", { ...body, tools: [{ type: "function", function: { name: "borrar" } }] }, 400],
+    ["demasiado grande", { ...body, messages: [{ role: "user", content: "a".repeat(70_000) }] }, 413],
+  ])("rechaza si %s", async (_name, payload, status) => {
+    const fetchFn = provider();
+    const response = await handleChat(request(payload), { env, limit: allow, fetchFn });
+    expect(response.status).toBe(status);
+    expect(fetchFn).not.toHaveBeenCalled();
+  });
+
+  it("rechaza otro origen", async () => {
+    const fetchFn = provider();
+    const response = await handleChat(request(body, { origin: "https://ajeno.test" }), { env, limit: allow, fetchFn });
+    expect(response.status).toBe(403);
+    expect(fetchFn).not.toHaveBeenCalled();
+  });
+
+  it("limita por IP y por día", async () => {
+    const calls: unknown[][] = [];
+    const limit = async (...args: unknown[]) => {
+      calls.push(args);
+      return { allowed: !String(args[0]).startsWith("llm:total"), count: 501 };
+    };
+    const response = await handleChat(request(), { env, limit, fetchFn: provider() });
+    expect(response.status).toBe(429);
+    expect(response.headers.get("content-type")).toContain("text/plain");
+    expect(calls[0].slice(1)).toEqual([20, 60_000]);
+    expect(calls[1]).toEqual(["llm:total", 500, 86_400_000]);
+  });
+
+  it("sin clave del servidor responde 503", async () => {
+    const response = await handleChat(request(), { env: {}, limit: allow, fetchFn: provider() });
+    expect(response.status).toBe(503);
+  });
+
+  it("no enseña el error del proveedor", async () => {
+    const fetchFn = vi.fn(async () => new Response("clave secreta inválida", { status: 401 }));
+    const response = await handleChat(request(), { env, limit: allow, fetchFn });
+    expect(response.status).toBe(502);
+    expect(await response.text()).not.toContain("secreta");
+  });
+
+  it("el manifiesto declara que la web paga el modelo", () => {
+    const { llm_router } = JSON.parse(readFileSync("public/agentes/agent-manifest.json", "utf8"));
+    expect(llm_router.publisher_funded).toBe(true);
+    expect(llm_router.base_url).toBe("/api/llm/v1");
+  });
+});
