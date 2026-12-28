@@ -34,6 +34,9 @@ const AgentsContentSecurityPolicy = [
   "worker-src 'self' blob:",
   "frame-src 'self'",
   "frame-ancestors 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "object-src 'none'",
 ].join("; ");
 
 const nextConfig: NextConfig = {

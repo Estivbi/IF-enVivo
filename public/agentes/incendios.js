@@ -33,6 +33,16 @@ export function nearestFires(features, origin) {
     .slice(0, MAX_FIRES);
 }
 
+/**
+ * Redondea a 0,1° (unos 10 km) para que las distancias no delaten la ubicación.
+ *
+ * @param {[number, number] | null} origin
+ * @returns {[number, number] | null}
+ */
+export function approximate(origin) {
+  return origin && [Math.round(origin[0] * 10) / 10, Math.round(origin[1] * 10) / 10];
+}
+
 const failure = (reason) => ({ ok: false, reason, notice: NOTICE });
 
 /**
@@ -57,13 +67,20 @@ export async function checkFires({ origin, includePast = false, fetchFn = (url) 
   } catch {
     return failure("No se han podido leer los datos de incendios.");
   }
+  const unexpected = "Los datos de incendios han llegado con un formato inesperado.";
   if (!Array.isArray(data?.features) || !data.meta) {
-    return failure("Los datos de incendios han llegado con un formato inesperado.");
+    return failure(unexpected);
+  }
+  let fires;
+  try {
+    fires = nearestFires(data.features, origin);
+  } catch {
+    return failure(unexpected);
   }
   const latest = data.meta.latestDetectionAt;
   return {
     ok: true,
-    fires: nearestFires(data.features, origin),
+    fires,
     latestDetectionAt: latest,
     dataAgeHours: latest ? Math.floor((now.getTime() - Date.parse(latest)) / 3_600_000) : null,
     includesPast: includePast,

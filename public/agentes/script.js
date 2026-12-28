@@ -1,5 +1,5 @@
 import { CAPITALES } from "./capitales.js";
-import { checkFires } from "./incendios.js";
+import { approximate, checkFires } from "./incendios.js";
 
 const TEXT = {
   es: {
@@ -18,7 +18,7 @@ const TEXT = {
     km: (f) => `a ${f.distanceKm} km`,
     denied: "No se ha podido obtener tu ubicación. Elige una capital.",
     ask: "Preguntar al asistente",
-    note: "Tus mensajes y el resultado de la consulta van al proveedor de modelos que elijas. Tu ubicación exacta no sale del navegador.",
+    note: "Tus mensajes y el resultado de la consulta van al proveedor de modelos que elijas. Tu ubicación se redondea a unos 10 km antes de calcular lo que ve el asistente. La clave se guarda en este navegador: usa una con límite de gasto.",
     loading: "Consultando…",
   },
   en: {
@@ -37,7 +37,7 @@ const TEXT = {
     km: (f) => `${f.distanceKm} km away`,
     denied: "Your location is not available. Pick a capital.",
     ask: "Ask the assistant",
-    note: "Your messages and the query result go to the model provider you choose. Your exact location stays in the browser.",
+    note: "Your messages and the query result go to the model provider you choose. Your location is rounded to about 10 km before computing what the assistant sees. The key is saved in this browser: use one with a spending limit.",
     loading: "Checking…",
   },
 };
@@ -82,9 +82,11 @@ class Page {
     return CAPITALES.find((c) => c.id === place)?.coords ?? null;
   }
 
-  async query({ place = this.select.value, includePast = false } = {}) {
+  async query({ place = this.select.value, includePast = false, coarse = false } = {}) {
     this.show(this.text.loading);
-    const result = await checkFires({ origin: this.origin(place), includePast });
+    const exact = this.origin(place);
+    const origin = coarse && place === "mi-ubicacion" ? approximate(exact) : exact;
+    const result = await checkFires({ origin, includePast });
     this.render(result);
     return { ...result, place };
   }

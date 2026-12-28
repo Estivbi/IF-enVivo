@@ -19,6 +19,6 @@ export function registerActions(actions) {
         includePast: { type: "boolean", description: "true only if the visitor asks about past fires." },
       },
     },
-    execute: (args) => App.page.query(args),
+    execute: (args) => App.page.query({ ...args, coarse: true }),
   });
 }
