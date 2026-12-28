@@ -18,6 +18,7 @@ Fuente de verdad visual. Se lee antes de tocar interfaz. Nada de valores a mano 
 | Texto | `--text` | gray-100 |
 | Texto secundario | `--text-muted` | gray-400 |
 | Acento | `--accent` | orange-400 |
+| Acento en botones (texto claro) | `--accent-strong` | orange-700 |
 | Error / éxito / aviso | `--danger` / `--ok` / `--warn` | red-600 / sin definir / orange-300 |
 
 Hoy son clases de Tailwind; los nombres `--*` aún no existen en el CSS.
