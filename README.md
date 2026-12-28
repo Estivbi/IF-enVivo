@@ -56,6 +56,10 @@ curl -X POST http://localhost:3000/api/cron/ingest \
 - `GET /api/fires` — GeoJSON de `fire_events` (`?status=active|all`)
 - `GET /api/fires/:id/points` — puntos crudos de un incendio concreto
 
+Ambos permiten CORS desde cualquier origen. `/api/fires` incluye además
+`meta.generatedAt` y `meta.latestDetectionAt` (última detección guardada).
+Esta última no indica si la ingesta está funcionando.
+
 Ambos llevan rate limiting (60 req/min por IP) respaldado en la propia tabla
 `rate_limit_buckets` de Neon — sin servicio externo, gratis (`src/lib/rate-limit.ts`).
 La caché (`Cache-Control: s-maxage=60`) cubre el tráfico normal; el rate

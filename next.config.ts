@@ -27,6 +27,15 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
+        // API pública de solo lectura: otros orígenes (agentes en el
+        // navegador) pueden leerla, incluidos sus errores 400/429.
+        source: "/api/fires/:path*",
+        headers: [
+          { key: "Access-Control-Allow-Origin", value: "*" },
+          { key: "Access-Control-Expose-Headers", value: "Retry-After" },
+        ],
+      },
+      {
         // Everything except /embed — a plain regex negative lookahead so
         // X-Frame-Options: DENY never reaches the one route meant to be framed.
         source: "/:path((?!embed).*)",

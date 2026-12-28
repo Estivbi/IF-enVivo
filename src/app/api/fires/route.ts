@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { eq } from "drizzle-orm";
+import { eq, max } from "drizzle-orm";
 import { db } from "@/db/client";
 import { fireEvents } from "@/db/schema";
 import { checkRateLimit, clientIp } from "@/lib/rate-limit";
@@ -47,8 +47,19 @@ export async function GET(req: NextRequest) {
       ? await db.select().from(fireEvents).where(eq(fireEvents.status, "active"))
       : await db.select().from(fireEvents);
 
+  // Última detección guardada (no solo de los activos). No es la hora de la
+  // última ingesta: una fecha antigua puede ser que no haya fuego o que el cron
+  // esté parado.
+  const [{ latest }] = await db
+    .select({ latest: max(fireEvents.lastDetectedAt) })
+    .from(fireEvents);
+
   const geojson = {
     type: "FeatureCollection" as const,
+    meta: {
+      generatedAt: new Date().toISOString(),
+      latestDetectionAt: latest?.toISOString() ?? null,
+    },
     features: rows.map((event) => ({
       type: "Feature" as const,
       geometry: {
