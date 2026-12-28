@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { approximate, checkFires, nearestFires } from "../../../public/agentes/incendios.js";
 
 const NOW = new Date("2027-01-05T12:00:00Z");
@@ -89,6 +89,19 @@ describe("FOCOS-2: cálculo de incendios cercanos", () => {
     const result = await checkFires({ origin: HOME, includePast: true, fetchFn, now: NOW });
     expect(url).toContain("status=all");
     expect(result.includesPast).toBe(true);
+  });
+});
+
+describe("FOCOS-2: acción del sitio", () => {
+  it("exige el lugar y pide la ubicación redondeada", async () => {
+    const query = vi.fn(async () => ({ ok: true }));
+    vi.doMock("../../../public/agentes/script.js", () => ({ App: { page: { query } } }));
+    const { registerActions } = await import("../../../public/agentes/site-actions.js");
+    let action: any;
+    registerActions({ register: (definition: unknown) => (action = definition) });
+    expect(action.inputSchema.required).toEqual(["place"]);
+    await action.execute({ place: "mi-ubicacion" });
+    expect(query).toHaveBeenCalledWith({ place: "mi-ubicacion", coarse: true });
   });
 });
 
