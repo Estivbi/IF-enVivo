@@ -2,12 +2,13 @@ import { z } from "zod";
 
 // Modelo por defecto de /agentes: la web paga la llamada y la clave no sale del servidor.
 const MAX_BODY_BYTES = 64 * 1024;
-const MAX_OUTPUT_TOKENS = 2048;
+// Groq cuenta la salida reservada en su límite de tokens por minuto.
+const MAX_OUTPUT_TOKENS = 1024;
 const PER_IP_PER_MINUTE = 20;
-const PER_IP_PER_DAY = 100;
+const PER_IP_PER_DAY = 40;
 const TOTAL_PER_DAY = 500;
-const DEFAULT_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai";
-const DEFAULT_MODEL = "models/gemini-3.8-flash";
+const DEFAULT_BASE_URL = "https://api.groq.com/openai/v1";
+const DEFAULT_MODEL = "openai/gpt-oss-120b";
 
 const bodySchema = z.object({
   messages: z.array(z.looseObject({ role: z.enum(["system", "user", "assistant", "tool"]) })).min(1).max(40),
@@ -71,10 +72,14 @@ export async function handleChat(req: Request, { env, limit, ip = "unknown", fet
   if (!(await limit(`llm:ipday:${ip}`, PER_IP_PER_DAY, 86_400_000)).allowed) return refuse(429, busy);
   if (!(await limit("llm:total", TOTAL_PER_DAY, 86_400_000)).allowed) return refuse(429, busy);
 
+  const model = env.LLM_MODEL || DEFAULT_MODEL;
+  // gpt-oss razona antes de responder y ese razonamiento gasta tokens de salida.
+  const effort = model.startsWith("openai/gpt-oss") ? { reasoning_effort: "low" } : {};
+
   const upstream = await fetchFn(`${env.LLM_BASE_URL || DEFAULT_BASE_URL}/chat/completions`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${env.LLM_API_KEY}` },
-    body: JSON.stringify({ ...parsed.data, model: env.LLM_MODEL || DEFAULT_MODEL, max_tokens: MAX_OUTPUT_TOKENS }),
+    body: JSON.stringify({ ...parsed.data, model, ...effort, max_tokens: MAX_OUTPUT_TOKENS }),
     signal: AbortSignal.timeout(60_000),
   }).catch(() => null);
 

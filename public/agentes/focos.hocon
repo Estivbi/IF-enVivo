@@ -8,7 +8,7 @@
             "Can you evacuate me?"
         ]
     },
-    "llm_config": { "model_name": "models/gemini-3.8-flash" },
+    "llm_config": { "model_name": "openai/gpt-oss-120b" },
     "max_steps": 8,
     "commondefs": {
         "replacement_strings": {

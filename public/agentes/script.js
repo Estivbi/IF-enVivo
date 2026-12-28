@@ -23,7 +23,7 @@ const TEXT = {
     km: (f) => `a ${f.distanceKm} km`,
     denied: "No se ha podido obtener tu ubicación. Elige una capital.",
     ask: "Preguntar al asistente",
-    note: "Tus mensajes y el resultado de la consulta van al proveedor del modelo (por defecto, Google). Tu ubicación se redondea a unos 10 km antes de calcular lo que ve el asistente. No necesitas clave.",
+    note: "Tus mensajes y el resultado de la consulta van al proveedor del modelo (por defecto, Groq). Tu ubicación se redondea a unos 10 km antes de calcular lo que ve el asistente. No necesitas clave.",
     loading: "Consultando…",
   },
   en: {
@@ -51,7 +51,7 @@ const TEXT = {
     km: (f) => `${f.distanceKm} km away`,
     denied: "Your location is not available. Pick a capital.",
     ask: "Ask the assistant",
-    note: "Your messages and the query result go to the model provider (Google by default). Your location is rounded to about 10 km before computing what the assistant sees. No key needed.",
+    note: "Your messages and the query result go to the model provider (Groq by default). Your location is rounded to about 10 km before computing what the assistant sees. No key needed.",
     loading: "Checking…",
   },
 };

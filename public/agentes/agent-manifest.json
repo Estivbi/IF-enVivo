@@ -20,7 +20,7 @@
     "base_url": "/api/llm/v1",
     "publisher_funded": true,
     "mock": false,
-    "byok_router": "https://generativelanguage.googleapis.com/v1beta/openai"
+    "byok_router": "https://api.groq.com/openai/v1"
   },
   "allowed_peers": [],
   "peer_policy": {

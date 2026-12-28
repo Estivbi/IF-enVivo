@@ -29,12 +29,13 @@ describe("FOCOS-5: proxy del modelo", () => {
     const response = await handleChat(request(), { env, limit: allow, fetchFn });
     expect(response.status).toBe(200);
     const [url, init] = fetchFn.mock.calls[0];
-    expect(url).toBe("https://generativelanguage.googleapis.com/v1beta/openai/chat/completions");
+    expect(url).toBe("https://api.groq.com/openai/v1/chat/completions");
     expect(new Headers(init.headers).get("authorization")).toBe("Bearer secreta");
     const sent = JSON.parse(String(init.body));
-    expect(sent.model).toBe("models/gemini-3.8-flash");
-    expect(sent.max_tokens).toBe(2048);
+    expect(sent.model).toBe("openai/gpt-oss-120b");
+    expect(sent.max_tokens).toBe(1024);
     expect(sent.n).toBeUndefined();
+    expect(sent.reasoning_effort).toBe("low");
   });
 
   it.each([
@@ -66,7 +67,7 @@ describe("FOCOS-5: proxy del modelo", () => {
     expect(response.status).toBe(429);
     expect(response.headers.get("content-type")).toContain("text/plain");
     expect(calls[0].slice(1)).toEqual([20, 60_000]);
-    expect(calls[1].slice(1)).toEqual([100, 86_400_000]);
+    expect(calls[1].slice(1)).toEqual([40, 86_400_000]);
     expect(calls[2]).toEqual(["llm:total", 500, 86_400_000]);
   });
 

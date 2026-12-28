@@ -8,7 +8,7 @@
 `LLM_API_KEY` en Vercel (sin facturación activada). `LLM_BASE_URL` y `LLM_MODEL` son opcionales.
 
 ## Límites
-20 peticiones por minuto y 500 al día; 64 KB por petición; 2048 tokens de salida. Cada pregunta gasta unas 4 peticiones.
+20 peticiones por minuto y 500 al día (40 por IP); 64 KB por petición; 1024 tokens de salida. Cada pregunta gasta unas 4 peticiones.
 
 ## Comprobado
-Chrome con el modelo simulado. Falta un modelo real y medir si el cupo gratuito de Google alcanza.
+Chrome con el modelo simulado. Falta un modelo real y medir los límites gratuitos de Groq (100 peticiones al día y 8000 tokens por minuto).
