@@ -25,8 +25,8 @@ Un solo agente lleva cada ticket de principio a fin (spec, tests, código y docu
 
 | Agente | Tipo | Cuándo se usa | Escribe |
 |---|---|---|---|
-| pr-reviewer | Verificador | Antes de abrir la PR, con contexto limpio | No (solo informa; en Claude Code lo impone `.claude/hooks/solo-lectura.sh`) |
-| seguridad | Verificador | Antes de la PR si hay auth, datos, secretos o acciones externas | No (solo informa; en Claude Code lo impone `.claude/hooks/solo-lectura.sh`) |
+| pr-reviewer | Verificador | Antes de abrir la PR, con contexto limpio | No (solo informa; en Claude Code lo refuerza `.claude/hooks/solo-lectura.sh`, sin ser una garantía) |
+| seguridad | Verificador | Antes de la PR si hay auth, datos, secretos o acciones externas | No (solo informa; en Claude Code lo refuerza `.claude/hooks/solo-lectura.sh`, sin ser una garantía) |
 
 Quita las filas que el proyecto no use. `seguridad` existe si su módulo está activo; los agentes por área, solo con `agentes_por_area: si` en `stibios.config.yml`.
 
@@ -71,3 +71,5 @@ Variables en `.env.example`.
 - Todo cambio en el clustering necesita test antes de mergear.
 - Nominatim: identificarse con `NOMINATIM_USER_AGENT` y no pasar de 1 petición por segundo.
 - `FIRMS_MAP_KEY`, `DATABASE_URL` y `CRON_SECRET` nunca llegan al cliente ni a los logs.
+- Todo cambio en el cron, la API pública o cualquier cosa expuesta sin auth pasa por `seguridad`: sin rutas alternativas a la ingesta sin `CRON_SECRET`, con caché y rate limit que protejan Neon y parámetros validados.
+- Si FIRMS falla, se reintenta o se sirve el último dato bueno; nunca datos inventados.

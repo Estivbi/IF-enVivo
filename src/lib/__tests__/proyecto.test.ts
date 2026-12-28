@@ -13,7 +13,9 @@ describe("FOCOS-1: agentes del kit", () => {
   it("deja solo los verificadores, con el hook de solo lectura", () => {
     expect(readdirSync(".claude/agents").sort()).toEqual(["pr-reviewer.md", "seguridad.md"]);
     for (const file of readdirSync(".claude/agents")) {
-      expect(readFileSync(`.claude/agents/${file}`, "utf8")).toContain("solo-lectura.sh");
+      const frontMatter = readFileSync(`.claude/agents/${file}`, "utf8").split("---")[1];
+      expect(frontMatter).toContain("PreToolUse");
+      expect(frontMatter).toMatch(/command:.*solo-lectura\.sh/);
     }
     expect(existsSync(".claude/hooks/solo-lectura.sh")).toBe(true);
   });
