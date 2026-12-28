@@ -31,7 +31,7 @@ Network: [`focos.hocon`](./public/agentes/focos.hocon). Manifest: [`agent-manife
 
 1. Open https://focosif.vercel.app/agentes
 2. Pick a place and press the check button. No key needed. The page follows your browser language (English or Spanish).
-3. To chat, open **AI model settings**, connect a provider and ask: *Is there a fire near Valencia?*
+3. To chat, open **AI model settings**, choose **Google AI Studio** (it has a free tier), create a key there, paste it and select **Save and start**. Then ask: *Is there a fire near Valencia?*
 
 If there are no active fires that day, tick "Include fires already out".
 
