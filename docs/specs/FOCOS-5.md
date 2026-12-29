@@ -3,7 +3,7 @@
 **Estado: plan aprobado por Carol el 28 dic 2026** ("Ahora si" a los puntos 1 y 2 del chat).
 
 ## Alcance
-- `POST /api/llm/v1/chat/completions`: proxy al proveedor con la clave de la web (`LLM_API_KEY`, `LLM_BASE_URL`, `LLM_MODEL`; por defecto Groq, `openai/gpt-oss-120b`; los términos de Google exigen pago para usuarios del EEE).
+- `POST /api/llm/v1/chat/completions`: proxy al proveedor con la clave de la web (`LLM_API_KEY`, `LLM_BASE_URL`, `LLM_MODEL`; por defecto Vercel AI Gateway, `openai/gpt-oss-120b`; ver ADR 0009).
 - Manifiesto con `publisher_funded: true`. La clave propia sigue siendo opcional.
 - `/agentes` como página de Next con el diseño de FOCOS y enlace desde el mapa.
 
