@@ -8,7 +8,7 @@ Fuente de verdad para los agentes y las personas que trabajan en este repositori
 
 ## Qué es FOCOS
 
-Mapa de incendios casi en tiempo real, detectados automáticamente a partir de datos satelitales (NASA FIRMS/VIIRS). Nació para España y guarda datos de todo el mundo (FOCOS-7); la portada aún muestra solo España. Se está ampliando con una capa de agentes para el Open Agentic Web Challenge (entrega: 11 ene 2027).
+Mapa de incendios casi en tiempo real, detectados automáticamente a partir de datos satelitales (NASA FIRMS/VIIRS). Nació para España y guarda datos de todo el mundo (FOCOS-7), que la portada muestra en español e inglés (FOCOS-6). `/embed` sigue siendo solo de España. Se está ampliando con una capa de agentes para el Open Agentic Web Challenge (entrega: 11 ene 2027).
 
 Tablero de tickets: sin tracker externo, tickets en `docs/backlog/`. Decisiones de arquitectura en `docs/adr/`. Estado actual en `docs/estado.md`.
 
@@ -34,10 +34,11 @@ Quita las filas que el proyecto no use. `seguridad` existe si su módulo está a
 
 ```
 src/app/          páginas y rutas API
-src/components/   mapa, panel y barra lateral
+src/components/   mapa, buscador, respuesta, lista y recorrido
 src/db/           cliente y esquema
-src/lib/          clustering, matching, FIRMS, geocodificación, rate limit
+src/lib/          textos en dos idiomas, clustering, matching, FIRMS, geocodificación, rate limit
 drizzle/          migraciones
+e2e/              pruebas en navegador (Playwright)
 docs/adr/         decisiones
 ```
 
@@ -53,6 +54,7 @@ La lógica de dominio vive en `src/lib/`; las rutas de `src/app/api/` validan la
 npm install
 npm run dev
 npm test
+npm run test:e2e
 npm run lint
 npx tsc --noEmit
 npm run build
@@ -67,7 +69,7 @@ Variables en `.env.example`.
 - Cero servicios de pago sin un ADR que lo justifique.
 - La detección es siempre automática: sin listas de incendios a mano.
 - Sin niveles de gravedad ni tendencias inventadas, solo activo o inactivo (ADR-0002 y ADR-0004).
-- No es un aviso oficial: remitir siempre al 112.
+- No es un aviso oficial: remitir al 112 en la UE y al número de emergencias local en el resto.
 - GitHub desactiva el cron tras 60 días sin actividad en el repo.
 - Todo cambio en el clustering necesita test antes de mergear.
 - Nominatim: identificarse con `NOMINATIM_USER_AGENT` y no pasar de 1 petición por segundo.

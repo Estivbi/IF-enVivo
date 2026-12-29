@@ -4,46 +4,46 @@ Fuente de verdad visual. Se lee antes de tocar interfaz. Nada de valores a mano 
 
 ## Dirección
 
-- **Una frase:** panel oscuro y sobrio donde el mapa manda y el naranja señala el fuego.
-- **Referencia principal:** la interfaz actual (paleta gray y orange de Tailwind). Solo una; las demás aportan detalles concretos y se nombran aquí.
-- **Intensidad de estilo:** media.
+- **Una frase:** el planeta visto desde el satélite, con paneles blancos y sobrios unidos a sus bordes.
+- **Referencia principal:** la prueba que aprobó Carol (enlace en `docs/specs/FOCOS-6.md`).
+- La distancia al incendio es la protagonista: cifra grande en el panel y anillos en el mapa.
+- Siempre claro, también con el sistema en modo oscuro.
 
 ## Tokens
 
 ### Color
+Definidos en `src/app/globals.css`; se usan como clases (`text-ink-soft`, `bg-action`).
+
 | Rol | Token | Valor |
 |---|---|---|
-| Fondo | `--bg` | gray-900 |
-| Superficie | `--surface` | gray-800 |
-| Texto | `--text` | gray-100 |
-| Texto secundario | `--text-muted` | gray-400 |
-| Acento | `--accent` | orange-400 |
-| Acento en botones (texto claro) | `--accent-strong` | orange-700 |
-| Error / éxito / aviso | `--danger` / `--ok` / `--warn` | red-600 / sin definir / orange-300 |
+| Texto | `ink` | `#14211d` |
+| Texto secundario | `ink-mid`, `ink-soft` | `#33443e`, `#55665f` |
+| Líneas entre paneles | `line` | `#d3dbd7` |
+| Bordes de campos y botones | `field` | `#6b7a74` |
+| Botones y enlaces | `action` | `#0b4f6c` |
+| Texto secundario sobre `action` | `action-soft` | `#cfe3ec` |
+| Fila al pasar o elegida | `hover` | `#eef4f7` |
+| Fuego y avisos en texto | `fire` | `#b93208` |
 
-Hoy son clases de Tailwind; los nombres `--*` aún no existen en el CSS.
+En el mapa: llamas `#d9380b`, `#f97316` y `#ffd34d` (`src/lib/flame.ts`); detecciones de `#fde047` a `#dc2626` según la potencia (`src/lib/map-layers.ts`). El rojo se reserva para el fuego y los avisos.
 
-### Tipografía
-- Títulos y cuerpo: Geist (cargada en el layout; `body` aún usa Arial)
-- Mono: Geist Mono
-- Escala: la de Tailwind
-
-### Espaciado, radios y elevación
-- Escala de espaciado: la de Tailwind
-- Radios: `rounded` (popup: 0.375rem)
-- Sombras / bordes: bordes gray-700
+### Tipografía, espaciado y radios
+- Geist en todo; Geist Mono solo para código.
+- Espaciado: la escala de Tailwind. Radio: 4 px. Separación con líneas.
 
 ### Movimiento
-- Duraciones y curvas: 200 ms en la barra lateral
-- Respeta `prefers-reduced-motion`.
+- Entrada de la primera visita: el globo gira 3,2 s y baja al país en 2,8 s. Se puede saltar.
+- Con `prefers-reduced-motion` no hay entrada, vuelos ni llamas animadas.
 
 ## Componentes base
-Botón, input, tarjeta, navegación, modal: estados (normal, hover, foco, deshabilitado, error) y variantes.
+`.btn`, `.btn-main` y `.link` en `globals.css`.
 
 ## Hacer / No hacer
-- Hacer: mostrar la antigüedad del dato
-- No hacer: inventar niveles de gravedad
+- Hacer: mostrar la antigüedad del dato; decir detecciones y MW.
+- No hacer: inventar niveles de gravedad.
+- No hacer: sombras, degradados, píldoras, burbujas de chat, iconos decorativos ni emojis.
+- No hacer: usar «IA» o «inteligente» como reclamo.
 
 ## Responsive y accesibilidad
-- Puntos de corte: móvil, tablet, escritorio (la barra lateral es fija desde `lg`).
+- Desde `lg`: lista fija a la izquierda, buscador arriba y respuesta a la derecha. Por debajo: buscador abajo, respuesta sobre él y lista a pantalla completa.
 - Contraste mínimo AA, foco visible, objetivos táctiles de al menos 44 px.
