@@ -1,9 +1,20 @@
 # FOCOS-6: asistente integrado en el mapa, en inglés y con recorrido de inicio
 
-**Estado: aprobada por Carol el 29 dic 2026**, con la vista satélite como condición. Quinta versión.
+**Estado: aprobada por Carol el 29 dic 2026**, con la vista satélite como condición. Sexta versión: se entrega en dos partes, porque FOCOS-7 ya está en `main` y FOCOS-5 no.
 
 ## Contexto
 Carol eligió la propuesta A y después pidió: un aspecto que no parezca hecho por IA, la web en inglés para el jurado, un recorrido de inicio, consulta de incendios de todo el mundo, colores claros y que la web detecte el país de quien entra. Al concurso va FOCOS completo con datos reales, sin web de demo aparte. Diseño: página «Versión 2» del [lienzo](https://claude.ai/artifact/PQ9oktJ5Rub22eSQGE3AeP). Movimiento, satélite, llamas y magnitud: [prueba interactiva](https://claude.ai/artifact/VwjPevGwhf3zJtYMS2Yi8g), que manda sobre el lienzo donde difieran.
+
+## Partes
+| | Parte 1, sin IA | Parte 2, tras FOCOS-5 |
+|---|---|---|
+| Buscador | Lugares y ubicación | Preguntas a los agentes |
+| Panel | Distancia, antigüedad y emergencias | Quién ha hecho qué |
+| Recorrido, paso 3 | Qué dicen el tamaño y las cifras | Quién ha hecho qué |
+| `/agentes` | Sin cambios | El mismo mapa |
+| Criterios | Todos menos 3, 4 (agentes), 7, 12, 13 y 14 | Los que faltan |
+
+En la parte 1 el campo dice «Find fires near» y el botón «Search», para no prometer agentes que aún no están.
 
 ## Lo que piden las bases
 [Bases](https://cognizant-agenticweb.devpost.com/rules), consultadas el 29 dic 2026:
@@ -63,11 +74,12 @@ Reglas que se añaden a `DESIGN.md`:
 - **Qué hizo cada agente:** solo eventos reales del motor.
 - **Permiso:** sin webs asociadas no se pide nunca. `engine.onConsent` devuelve siempre `decline`, para que ninguna llamada externa salga sin preguntar.
 - **Datos (FOCOS-7):** el mapa pide siempre `/api/fires?bbox=` con la zona visible, porque sin parámetros la API solo devuelve España. Si llega `truncated`, la interfaz avisa de que se muestran los 1.000 de mayor potencia. La lista ordena por fecha los recibidos.
-- **País:** una ruta propia lee la cabecera `x-vercel-ip-country` de [Vercel](https://vercel.com/docs/headers/request-headers) y devuelve solo el código de país, sin caché compartida. No se guarda, no llega al modelo y no se lee la IP. El mapa se encuadra con un listado propio de rectángulos por país. El aviso legal lo explica.
+- **País:** el servidor lee la cabecera `x-vercel-ip-country` de [Vercel](https://vercel.com/docs/headers/request-headers) al generar la portada y pasa solo el código de país. La portada no se guarda en caché compartida. No se guarda, no llega al modelo y no se lee la IP. El mapa se encuadra con `src/data/country-bounds.json`, generado desde el listado de GeoNames sin los territorios lejanos (por ejemplo, Canarias o Alaska). El aviso legal lo explica.
 - **País e idioma son independientes:** el país no cambia el idioma.
 - **Mapa base:** los dos actuales, satélite de Esri (por defecto) y Positron de CARTO. No se añade proveedor. El globo usa la proyección `globe` de MapLibre, ya instalado en la versión 5.24.
 - **Llamas en el mapa:** imagen animada dibujada dentro de MapLibre (`StyleImageInterface`), no un elemento HTML por incendio, para aguantar los 1.000 de FOCOS-7.
 - **Lugares (FOCOS-7):** las sugerencias salen de `/api/places`. Al elegir una se pide `near` con un decimal como máximo, y la distancia exacta se calcula en el navegador.
+- **Sin nombre:** unos 680 incendios no tienen `name`; se muestran como «Unnamed place» con su país.
 - **Lugar ambiguo:** si `check_fires` devuelve `ambiguous`, el panel muestra los candidatos para elegir. Si lo resuelve solo, muestra el lugar con su región y país (`resolvedPlace`).
 - **Atribución:** «Sobre» y el pie del mapa citan GeoNames (CC BY 4.0).
 - **`public/agentes/script.js`** se separa y la lógica queda sin DOM.
