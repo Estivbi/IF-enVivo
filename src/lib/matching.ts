@@ -1,4 +1,5 @@
-import { haversineKm, type ClusterSummary } from "./clustering";
+import type { ClusterSummary } from "./clustering";
+import { SpatialGrid } from "./spatial-grid";
 
 // 5km gives some slack for the centroid to drift a bit between runs
 // without losing the fire's identity — much bigger than that and we'd risk
@@ -27,24 +28,21 @@ export function matchClustersToEvents(
   clusters: ClusterSummary[],
   existingEvents: ExistingEventRef[],
 ): ClusterMatch[] {
+  const grid = new SpatialGrid(
+    existingEvents,
+    (event) => ({ lat: event.centroidLat, lon: event.centroidLon }),
+    MATCH_RADIUS_KM,
+  );
   const claimed = new Set<string>();
   const matches: ClusterMatch[] = [];
 
   for (const cluster of clusters) {
     let best: { id: string; distanceKm: number } | null = null;
 
-    for (const event of existingEvents) {
-      if (claimed.has(event.id)) continue;
-      const distanceKm = haversineKm(
-        { lat: cluster.centroidLat, lon: cluster.centroidLon },
-        { lat: event.centroidLat, lon: event.centroidLon },
-      );
-      if (
-        distanceKm <= MATCH_RADIUS_KM &&
-        (!best || distanceKm < best.distanceKm)
-      ) {
-        best = { id: event.id, distanceKm };
-      }
+    const center = { lat: cluster.centroidLat, lon: cluster.centroidLon };
+    for (const { item, distanceKm } of grid.within(center, MATCH_RADIUS_KM)) {
+      if (claimed.has(item.id)) continue;
+      if (!best || distanceKm < best.distanceKm) best = { id: item.id, distanceKm };
     }
 
     if (best) claimed.add(best.id);

@@ -45,7 +45,12 @@ describe("FOCOS-7: agrupación mundial", () => {
         return at(Math.min(90, lat + (next() - 0.5) * 0.6), x > 180 ? x - 360 : x);
       }),
     );
-    expect(dbscan(points, 2.5, 3)).toEqual(slowDbscan(points, 2.5, 3));
+    // El orden de los grupos no importa; el de los puntos dentro de cada uno, tampoco.
+    const canonical = (groups: ClusterPoint[][]) =>
+      groups.map((g) => g.map((p) => `${p.lat},${p.lon}`).sort().join(" ")).sort();
+    const groups = canonical(dbscan(points, 2.5, 3));
+    expect(groups.length).toBeGreaterThan(50);
+    expect(groups).toEqual(canonical(slowDbscan(points, 2.5, 3)));
   });
 
   it("agrupa 100.000 puntos en menos de 10 s", () => {
