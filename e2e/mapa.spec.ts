@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 const PNG = Buffer.from(
-  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkaGj4DwADhAGAh3RzXgAAAABJRU5ErkJggg==",
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGOwCnUBAAGgANTN9RFRAAAAAElFTkSuQmCC",
   "base64",
 );
 
@@ -26,6 +26,7 @@ type Options = { country?: string; empty?: boolean; truncated?: boolean; failFir
 async function open(page: Page, { country, empty, truncated, failFires, tour }: Options = {}, path = "/") {
   const requests: string[] = [];
   await page.route(/cartocdn|arcgisonline|earthdata|eumetsat/, (route) => route.fulfill({ contentType: "image/png", body: PNG }));
+  await page.route("**/positron-gl-style/style.json", (route) => route.fulfill({ json: { version: 8, sources: {}, layers: [] } }));
   await page.route("**/api/**", async (route) => {
     const url = new URL(route.request().url());
     requests.push(url.pathname + url.search);
@@ -52,7 +53,7 @@ async function open(page: Page, { country, empty, truncated, failFires, tour }: 
     });
   });
   if (country) await page.setExtraHTTPHeaders({ "x-vercel-ip-country": country });
-  if (!tour) await page.addInitScript(() => localStorage.setItem("focos-tour-seen", "1"));
+  if (!tour) await page.context().addCookies([{ name: "focos-tour", value: "1", url: "http://localhost:3111" }]);
   await page.goto(path);
   return requests;
 }
@@ -108,6 +109,17 @@ test.describe("FOCOS-6: mapa", () => {
     await expect(page.getByRole("button", { name: "Map", exact: true })).toHaveAttribute("aria-pressed", "true");
     await page.getByText("Layers").click();
     await expect(page.getByRole("checkbox", { name: /NASA/ })).toBeVisible();
+  });
+
+  test("con el mapa base caído siguen la lista, la búsqueda y la vista satélite", async ({ page }) => {
+    await open(page);
+    await page.route(/cartocdn|arcgisonline/, (route) => route.abort());
+    await page.reload();
+    await expect(page.getByRole("button", { name: /Chelva/ })).toBeVisible();
+    await page.getByRole("button", { name: "Map", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Satellite", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await search(page).fill("Perth");
+    await expect(page.getByRole("option")).toHaveCount(2);
   });
 
   test("avisa si la zona tiene más de 1.000 incendios", async ({ page }) => {
@@ -191,6 +203,12 @@ test.describe("FOCOS-6: primera visita", () => {
     await expect(tour).toBeHidden();
     await page.getByRole("button", { name: "How to use FOCOS" }).click();
     await expect(tour).toBeVisible();
+  });
+
+  test("?tour=1 abre el recorrido aunque ya se haya visto", async ({ page }) => {
+    await open(page, {}, "/?tour=1");
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog", { name: "How to use FOCOS" })).toBeVisible();
   });
 
   test("con movimiento reducido no hay entrada", async ({ page }) => {

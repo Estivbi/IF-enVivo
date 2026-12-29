@@ -2,12 +2,12 @@ import { describe, expect, it } from "vitest";
 import {
   answerFor,
   circle,
-  countryBounds,
   emergencyNumber,
   flameScale,
   nearParam,
   viewParam,
 } from "@/lib/fire-view";
+import { countryBounds } from "@/lib/countries";
 import type { FireEventFeature } from "@/lib/types";
 
 function fire(name: string, lon: number, lat: number, status: "active" | "inactive" = "active"): FireEventFeature {
@@ -88,7 +88,7 @@ describe("FOCOS-6: país", () => {
   });
 
   it("encuadra España sin Canarias y no conoce un código inventado", () => {
-    const [west, south, east, north] = countryBounds("ES")!;
+    const { west, south, east, north } = countryBounds("ES")!;
     expect(west).toBeGreaterThan(-11);
     expect(south).toBeGreaterThan(34);
     expect(east).toBeLessThan(6);
