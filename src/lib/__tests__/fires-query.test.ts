@@ -19,6 +19,10 @@ describe("FOCOS-7: parámetros de /api/fires", () => {
     });
   });
 
+  it("una zona que da casi toda la vuelta al mundo sigue siendo el mundo tras redondear", () => {
+    expect(parse("bbox=10.9,0,10.1,5")).toMatchObject({ query: { scope: { west: -180, east: 180 } } });
+  });
+
   it.each([
     "near=-3.70,40.41", "near=-3.7,40.42", "near=-3.7", "near=181,0", "near=0,91", "near=a,b", "near=1e1,2",
     "near=,", "near=",

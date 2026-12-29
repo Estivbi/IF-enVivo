@@ -1,4 +1,4 @@
-import { and, asc, between, desc, eq, gte, lte, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, between, desc, eq, gte, lte, max, or, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { fireEvents, type Database } from "../db/schema";
 
@@ -23,13 +23,12 @@ const bboxSchema = z
   .transform(numbers(/^-?\d{1,3}(\.\d+)?$/))
   .pipe(z.tuple([longitude, latitude, longitude, latitude]))
   .refine(([, south, , north]) => south < north)
-  .transform(([west, south, east, north]) => ({
-    kind: "bbox" as const,
-    west: Math.floor(west),
-    south: Math.floor(south),
-    east: Math.ceil(east),
-    north: Math.ceil(north),
-  }));
+  .transform(([west, south, east, north]) => {
+    const area = { west: Math.floor(west), south: Math.floor(south), east: Math.ceil(east), north: Math.ceil(north) };
+    // Cruza el meridiano 180 y, al redondear, los extremos se tocan: es la vuelta entera.
+    const wholeTurn = west > east && area.west <= area.east;
+    return { kind: "bbox" as const, ...area, ...(wholeTurn && { west: -180, east: 180 }) };
+  });
 
 // Un decimal son unos 10 km: así ningún cliente puede enviar una posición exacta.
 const nearSchema = z
@@ -87,13 +86,49 @@ export async function findFires(db: Database, { status, scope }: FiresQuery) {
   const where = and(status === "active" ? eq(fireEvents.status, "active") : undefined, inScope(scope));
   const query = db.select().from(fireEvents).where(where).$dynamic();
 
+  // No solo de los activos ni de la zona. No es la hora de la última ingesta:
+  // una fecha antigua puede ser que no haya fuego o que el cron esté parado.
+  const latestDetection = db
+    .select({ at: max(fireEvents.lastDetectedAt) })
+    .from(fireEvents)
+    .then(([row]) => row.at);
+
   if (scope.kind === "spain") {
-    const rows = await query;
-    return { rows, total: rows.length, truncated: false };
+    const [rows, latestDetectionAt] = await Promise.all([query, latestDetection]);
+    return { rows, total: rows.length, truncated: false, latestDetectionAt };
   }
 
   const limit = scope.kind === "near" ? MAX_NEAR : MAX_IN_AREA;
   const order = scope.kind === "near" ? asc(distanceOrder(scope)) : sql`${desc(fireEvents.sumFrp)} NULLS LAST`;
-  const [rows, total] = await Promise.all([query.orderBy(order).limit(limit), db.$count(fireEvents, where)]);
-  return { rows, total, truncated: total > rows.length };
+  const [rows, total, latestDetectionAt] = await Promise.all([
+    query.orderBy(order).limit(limit),
+    db.$count(fireEvents, where),
+    latestDetection,
+  ]);
+  return { rows, total, truncated: total > rows.length, latestDetectionAt };
+}
+
+const CACHE_MS = 300_000;
+const MAX_CACHED = 200;
+const cache = new Map<string, { expires: number; value: ReturnType<typeof findFires> }>();
+
+/**
+ * `findFires` con memoria de 5 min en cada instancia de la función. Protege la
+ * salida de datos de Neon de quien cambia la URL para saltarse la CDN.
+ */
+export function findFiresCached(db: Database, query: FiresQuery): ReturnType<typeof findFires> {
+  const key = JSON.stringify(query);
+  const hit = cache.get(key);
+  if (hit && hit.expires > Date.now()) return hit.value;
+  cache.delete(key);
+  const oldest = cache.keys().next();
+  if (cache.size >= MAX_CACHED && !oldest.done) cache.delete(oldest.value);
+  const value = findFires(db, query);
+  cache.set(key, { expires: Date.now() + CACHE_MS, value });
+  value.catch(() => cache.delete(key));
+  return value;
+}
+
+export function clearFiresCache(): void {
+  cache.clear();
 }

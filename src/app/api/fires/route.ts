@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { max } from "drizzle-orm";
 import { db } from "@/db/client";
 import { fireEvents } from "@/db/schema";
-import { findFires, parseFiresQuery } from "@/lib/fires-query";
+import { findFiresCached, parseFiresQuery } from "@/lib/fires-query";
 import { checkRateLimit, clientIp } from "@/lib/rate-limit";
 
 // Public, read-only, no auth — cache aggressively so a traffic spike can't
@@ -32,20 +31,13 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: parsed.error }, { status: 400 });
   }
 
-  const { rows, total, truncated } = await findFires(db, parsed.query);
-
-  // Última detección guardada (no solo de los activos). No es la hora de la
-  // última ingesta: una fecha antigua puede ser que no haya fuego o que el cron
-  // esté parado.
-  const [{ latest }] = await db
-    .select({ latest: max(fireEvents.lastDetectedAt) })
-    .from(fireEvents);
+  const { rows, total, truncated, latestDetectionAt } = await findFiresCached(db, parsed.query);
 
   const geojson = {
     type: "FeatureCollection" as const,
     meta: {
       generatedAt: new Date().toISOString(),
-      latestDetectionAt: latest?.toISOString() ?? null,
+      latestDetectionAt: latestDetectionAt?.toISOString() ?? null,
       total,
       truncated,
     },

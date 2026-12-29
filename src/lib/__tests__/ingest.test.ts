@@ -64,11 +64,66 @@ describe("FOCOS-7: ingesta mundial", () => {
     expect(await db.select().from(fireEvents)).toHaveLength(45);
   });
 
-  it("si Nominatim falla, deja de llamarlo y el resto de la ingesta sigue", async () => {
+  it("pregunta a Nominatim también en aldeas de la frontera con Portugal", async () => {
+    // Riomanzanas (Zamora) está a 7 km de Bragança; Fermoselle, junto al Duero.
+    const geocode = inSpain();
+    await run([...fire(41.86, -6.72), ...fire(41.32, -6.4)], { geocode });
+    expect(geocode).toHaveBeenCalledTimes(2);
+  });
+
+  it("si Nominatim falla en un punto, lo guarda con la población más cercana y sigue con los demás", async () => {
+    const geocode = vi
+      .fn(inSpain())
+      .mockRejectedValueOnce(new Error("503"));
+    const summary = await run([...fire(41.32, -6.4), ...fire(39, -4)], { geocode });
+    expect(summary).toMatchObject({ eventsCreated: 2, eventsPending: 0 });
+    const rows = await db.select().from(fireEvents);
+    expect(rows.map((r) => r.countryCode)).toEqual(["ES", "ES"]);
+    expect(rows.map((r) => r.municipality)).toContain("Burgohondo");
+  });
+
+  it("si Nominatim no responde nunca, deja de llamarlo y guarda todos los incendios", async () => {
     const geocode = vi.fn(async () => Promise.reject(new Error("503")));
-    const summary = await run([...fire(40.36, -4.66), ...fire(39, -4), ...fire(9, 7.4)], { geocode });
+    const hotspots = Array.from({ length: 8 }, (_, i) => fire(38 + i * 0.4, -4)).flat();
+    const summary = await run(hotspots, { geocode });
+    expect(geocode).toHaveBeenCalledTimes(3);
+    expect(summary).toMatchObject({ eventsCreated: 8, eventsPending: 0 });
+  });
+
+  it("en modo España, los fuegos de Portugal no gastan consultas a Nominatim", async () => {
+    const geocode = inSpain();
+    const portugal = Array.from({ length: 45 }, (_, i) => fire(39.5 + (i % 9) * 0.2, -8.3 + Math.floor(i / 9) * 0.1)).flat();
+    const summary = await run([...portugal, ...fire(42.34, -7.86)], { area: "es", geocode });
     expect(geocode).toHaveBeenCalledTimes(1);
-    expect(summary).toMatchObject({ eventsCreated: 1, eventsPending: 2 });
+    expect(summary).toMatchObject({ eventsCreated: 1, eventsSkippedOutsideSpain: 45 });
+  });
+
+  it("un incendio que pasa de 50 km conserva su identificador y no queda duplicado", async () => {
+    const line = (count: number) =>
+      Array.from({ length: count }, (_, i) => ({ ...fire(8, 20 + i * 0.0165)[0], acqAt: hoursAgo(count > 28 ? 1 : 3) }));
+    await run(line(28));
+    const [before] = await db.select().from(fireEvents);
+    await run(line(34));
+    const rows = await db.select().from(fireEvents);
+    expect(rows.map((r) => r.id)).toContain(before.id);
+    expect(rows.reduce((sum, r) => sum + r.pointCount, 0)).toBe(34);
+  });
+
+  it("si falla la escritura de las detecciones, la siguiente ejecución las recupera", async () => {
+    await run(fire(9, 7.4, 6));
+    const broken = new Proxy(db, {
+      get: (target, key, receiver) =>
+        key === "insert"
+          ? (table: unknown) => {
+              if (table === hotspotPoints) throw new Error("Neon");
+              return target.insert(table as typeof fireEvents);
+            }
+          : Reflect.get(target, key, receiver),
+    });
+    const next = [...fire(9, 7.4, 6), ...fire(9.001, 7.4, 1)];
+    await expect(run(next, { db: broken })).rejects.toThrow("Neon");
+    await run(next);
+    expect(await db.select().from(hotspotPoints)).toHaveLength(6);
   });
 
   it("actualiza el mismo incendio en vez de duplicarlo", async () => {

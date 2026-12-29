@@ -29,7 +29,7 @@ Fuentes: [FIRMS](https://firms.modaps.eosdis.nasa.gov/api/area/csv), [límite de
 
 ## Alcance
 1. **Ingesta mundial** en la misma tarea de cada 20 min, con agrupación y emparejado por cuadrícula y escrituras por lotes. La agrupación da el mismo resultado que hoy y funciona a ambos lados del meridiano 180.
-2. **Nombres.** En España, Nominatim como hasta ahora, con un máximo de 40 por ejecución; el resto queda para la siguiente. Fuera, la población más cercana de GeoNames con su región y país.
+2. **Nombres.** En España, Nominatim como hasta ahora, con un máximo de 40 por ejecución; el resto queda para la siguiente. Se le pregunta dentro de España y hasta 10 km fuera, según el contorno de Natural Earth. Si no responde, el incendio se guarda con la población más cercana. Fuera, la población más cercana de GeoNames con su región y país.
 3. **API por zona y por cercanía.**
 4. **Búsqueda de lugares** del mundo con un listado propio (GeoNames, poblaciones de más de 5.000 habitantes, unas 50.000), sin servicio externo.
 5. **`check_fires`** y la red de agentes aceptan cualquier lugar.
@@ -50,7 +50,7 @@ Fuentes: [FIRMS](https://firms.modaps.eosdis.nasa.gov/api/area/csv), [límite de
 - `?near=lon,lat`: los 50 más cercanos. Admite **un decimal como máximo**; con más responde 400, para que nadie envíe una posición exacta.
 - `status=active|all` se combina con ambos. `bbox` y `near` juntos: 400.
 - `properties` añade `countryCode`; `meta` añade `total` y `truncated`. El resto no cambia.
-- Caché de 5 min en la CDN.
+- Caché de 5 min en la CDN y en cada instancia, para que cambiar la URL no gaste la salida de datos de Neon.
 
 ### `GET /api/places?q=`
 - `q` de 2 a 80 caracteres. Hasta 8 resultados `{ id, name, region, countryCode, coords }`, por coincidencia y población. Sin distinguir tildes ni mayúsculas, y con nombres en varios idiomas («Londres», «London»).
@@ -68,7 +68,7 @@ Fuentes: [FIRMS](https://firms.modaps.eosdis.nasa.gov/api/area/csv), [límite de
 El navegador pide `near` con el punto redondeado a 0,1° y calcula la distancia exacta con los resultados. El asistente sigue recibiendo distancias desde el punto redondeado.
 
 ### Incendios muy extensos
-En sabanas y zonas agrícolas, cientos de focos encadenados pueden formar un grupo enorme, y la distancia a su centro sería engañosa. Los grupos de más de 50 km se parten en celdas fijas de 0,25°.
+En sabanas y zonas agrícolas, cientos de focos encadenados pueden formar un grupo enorme, y la distancia a su centro sería engañosa. Los grupos de más de 50 km se parten en celdas fijas de 0,25°, y uno de los trozos conserva el identificador.
 
 ### Base de datos
 Migración `0004`: `country_code` en `fire_events` (los existentes, `ES`) e índice por latitud y longitud. No borra nada.
@@ -98,7 +98,7 @@ Se prueban con Vitest. La rama pasa por `seguridad`: cambia el cron y la API pú
 
 ## Riesgos
 - **Tamaño real sin medir.** Se ve en la primera ingesta. Si no cabe en 300 s, `INGEST_AREA=es` y revisar.
-- **Espacio.** Se mira en Neon a las 24 h y antes de entregar. Si crece demasiado, se bajan los 30 días.
+- **Espacio y salida de datos.** Se miran en Neon a las 24 h y antes de entregar. Si crece demasiado, se bajan los 30 días.
 - **Menos precisión fuera de España.** En zonas despobladas la población más cercana puede estar lejos: el nombre dirá «cerca de».
 
 ## Orden

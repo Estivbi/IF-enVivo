@@ -21,6 +21,8 @@ export type ClusterSummary = {
   bbox: { minLat: number; maxLat: number; minLon: number; maxLon: number };
   estHectares: number;
   points: ClusterPoint[];
+  /** Trozo de un grupo demasiado extenso (ver splitWideCluster). */
+  isPiece?: boolean;
 };
 
 /**
@@ -183,10 +185,11 @@ export function summarizeCluster(original: ClusterPoint[]): ClusterSummary {
 export const MAX_EXTENT_KM = 50;
 const SPLIT_DEGREES = 0.25;
 
-function splitWideCluster(points: ClusterPoint[]): ClusterPoint[][] {
-  const { bbox } = summarizeCluster(points);
+function splitWideCluster(points: ClusterPoint[]): ClusterSummary[] {
+  const whole = summarizeCluster(points);
+  const { bbox } = whole;
   const extent = haversineKm({ lat: bbox.minLat, lon: bbox.minLon }, { lat: bbox.maxLat, lon: bbox.maxLon });
-  if (extent <= MAX_EXTENT_KM) return [points];
+  if (extent <= MAX_EXTENT_KM) return [whole];
   const cells = new Map<string, ClusterPoint[]>();
   for (const point of points) {
     const key = `${Math.floor(point.lat / SPLIT_DEGREES)},${Math.floor(point.lon / SPLIT_DEGREES)}`;
@@ -194,7 +197,7 @@ function splitWideCluster(points: ClusterPoint[]): ClusterPoint[][] {
     if (cell) cell.push(point);
     else cells.set(key, [point]);
   }
-  return [...cells.values()];
+  return [...cells.values()].map((piece) => ({ ...summarizeCluster(piece), isPiece: true }));
 }
 
 // eps=2.5km / min_samples=3 come straight from the spec doc. Haven't had
@@ -208,5 +211,5 @@ export function clusterHotspots(
   epsKm: number = DEFAULT_EPS_KM,
   minSamples: number = DEFAULT_MIN_SAMPLES,
 ): ClusterSummary[] {
-  return dbscan(points, epsKm, minSamples).flatMap(splitWideCluster).map(summarizeCluster);
+  return dbscan(points, epsKm, minSamples).flatMap(splitWideCluster);
 }

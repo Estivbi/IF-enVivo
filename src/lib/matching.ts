@@ -5,6 +5,7 @@ import { SpatialGrid } from "./spatial-grid";
 // without losing the fire's identity — much bigger than that and we'd risk
 // merging two genuinely separate fires that just happen to be close.
 export const MATCH_RADIUS_KM = 5;
+export const PIECE_MATCH_RADIUS_KM = 30;
 export const INACTIVE_AFTER_HOURS = 24;
 
 export type ExistingEventRef = {
@@ -28,26 +29,32 @@ export function matchClustersToEvents(
   clusters: ClusterSummary[],
   existingEvents: ExistingEventRef[],
 ): ClusterMatch[] {
-  const grid = new SpatialGrid(
-    existingEvents,
-    (event) => ({ lat: event.centroidLat, lon: event.centroidLon }),
-    MATCH_RADIUS_KM,
-  );
+  const matches: ClusterMatch[] = clusters.map((cluster) => ({ cluster, matchedEventId: null }));
   const claimed = new Set<string>();
-  const matches: ClusterMatch[] = [];
 
-  for (const cluster of clusters) {
-    let best: { id: string; distanceKm: number } | null = null;
-
-    const center = { lat: cluster.centroidLat, lon: cluster.centroidLon };
-    for (const { item, distanceKm } of grid.within(center, MATCH_RADIUS_KM)) {
-      if (claimed.has(item.id)) continue;
-      if (!best || distanceKm < best.distanceKm) best = { id: item.id, distanceKm };
+  const claim = (candidates: ClusterMatch[], radiusKm: number) => {
+    const grid = new SpatialGrid(
+      existingEvents.filter((event) => !claimed.has(event.id)),
+      (event) => ({ lat: event.centroidLat, lon: event.centroidLon }),
+      radiusKm,
+    );
+    for (const match of candidates) {
+      let best: { id: string; distanceKm: number } | null = null;
+      const center = { lat: match.cluster.centroidLat, lon: match.cluster.centroidLon };
+      for (const { item, distanceKm } of grid.within(center, radiusKm)) {
+        if (claimed.has(item.id)) continue;
+        if (!best || distanceKm < best.distanceKm) best = { id: item.id, distanceKm };
+      }
+      if (!best) continue;
+      claimed.add(best.id);
+      match.matchedEventId = best.id;
     }
+  };
 
-    if (best) claimed.add(best.id);
-    matches.push({ cluster, matchedEventId: best?.id ?? null });
-  }
+  claim(matches, MATCH_RADIUS_KM);
+  // Un incendio que se acaba de partir por extenso: uno de sus trozos hereda el
+  // identificador, para que el original no quede activo y duplicado.
+  claim(matches.filter((m) => m.cluster.isPiece && !m.matchedEventId), PIECE_MATCH_RADIUS_KM);
 
   return matches;
 }

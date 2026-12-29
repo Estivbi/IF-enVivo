@@ -10,6 +10,7 @@ vi.mock("@/db/client", () => ({
   },
 }));
 
+const { clearFiresCache } = await import("@/lib/fires-query");
 const { GET: getFires } = await import("@/app/api/fires/route");
 const { GET: getPlaces } = await import("@/app/api/places/route");
 const { GET: runIngest } = await import("@/app/api/cron/ingest/route");
@@ -20,6 +21,7 @@ const long = new Date(Date.now() - 90 * 86_400_000);
 
 let test: Awaited<ReturnType<typeof createTestDb>>;
 beforeEach(async () => {
+  clearFiresCache();
   test = await createTestDb();
   db.current = test.db;
   vi.stubEnv("CRON_SECRET", "secreto");
@@ -47,6 +49,14 @@ describe("FOCOS-7: API", () => {
     const body = await (await getFires(request("/api/fires?near=18,-12"))).json();
     expect(body.features[0].properties.countryCode).toBe("AO");
     expect((await getFires(request("/api/fires?near=18.123,-12.456"))).status).toBe(400);
+  });
+
+  it("/api/fires no repite la consulta aunque cambie un parámetro que no usa", async () => {
+    await getFires(request("/api/fires?bbox=10,-20,30,0"));
+    const select = vi.spyOn(test.db, "select");
+    const body = await (await getFires(request("/api/fires?x=1&bbox=10.5,-19.5,29.5,-0.5"))).json();
+    expect(body.meta.total).toBe(1);
+    expect(select).not.toHaveBeenCalled();
   });
 
   it("/api/places busca por nombre y valida la entrada", async () => {
