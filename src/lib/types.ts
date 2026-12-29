@@ -3,6 +3,7 @@ export type FireEventProperties = {
   name: string | null;
   municipality: string | null;
   province: string | null;
+  countryCode: string | null;
   status: "active" | "inactive";
   pointCount: number;
   maxFrp: number | null;

@@ -1,4 +1,7 @@
-const EARTH_RADIUS_KM = 6371;
+import { haversineKm, toRad } from "./geo";
+import { SpatialGrid } from "./spatial-grid";
+
+export { haversineKm };
 
 export type ClusterPoint = {
   lat: number;
@@ -18,27 +21,9 @@ export type ClusterSummary = {
   bbox: { minLat: number; maxLat: number; minLon: number; maxLon: number };
   estHectares: number;
   points: ClusterPoint[];
+  /** Trozo de un grupo demasiado extenso (ver splitWideCluster). */
+  isPiece?: boolean;
 };
-
-function toRad(deg: number): number {
-  return (deg * Math.PI) / 180;
-}
-
-export function haversineKm(
-  a: { lat: number; lon: number },
-  b: { lat: number; lon: number },
-): number {
-  const dLat = toRad(b.lat - a.lat);
-  const dLon = toRad(b.lon - a.lon);
-  const lat1 = toRad(a.lat);
-  const lat2 = toRad(b.lat);
-
-  const h =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) ** 2;
-
-  return 2 * EARTH_RADIUS_KM * Math.asin(Math.min(1, Math.sqrt(h)));
-}
 
 /**
  * Spatial DBSCAN over haversine distance. Points that never reach
@@ -54,15 +39,9 @@ export function dbscan<T extends { lat: number; lon: number }>(
   const labels = new Array<number>(n).fill(0); // 0 = unvisited, -1 = noise, >0 = cluster id
   let clusterId = 0;
 
-  const neighbors = (i: number): number[] => {
-    const result: number[] = [];
-    for (let j = 0; j < n; j++) {
-      if (i !== j && haversineKm(points[i], points[j]) <= epsKm) {
-        result.push(j);
-      }
-    }
-    return result;
-  };
+  const grid = new SpatialGrid(points.keys(), (i) => points[i], epsKm);
+  const neighbors = (i: number): number[] =>
+    grid.within(points[i], epsKm).flatMap(({ item }) => (item === i ? [] : [item]));
 
   for (let i = 0; i < n; i++) {
     if (labels[i] !== 0) continue;
@@ -77,15 +56,15 @@ export function dbscan<T extends { lat: number; lon: number }>(
     labels[i] = clusterId;
 
     const queue = [...seeds];
-    while (queue.length > 0) {
-      const j = queue.shift()!;
+    for (let head = 0; head < queue.length; head++) {
+      const j = queue[head];
       if (labels[j] === -1) labels[j] = clusterId;
       if (labels[j] !== 0) continue;
 
       labels[j] = clusterId;
       const jNeighbors = neighbors(j);
       if (jNeighbors.length + 1 >= minSamples) {
-        queue.push(...jNeighbors);
+        for (const k of jNeighbors) if (labels[k] <= 0) queue.push(k);
       }
     }
   }
@@ -101,6 +80,21 @@ export function dbscan<T extends { lat: number; lon: number }>(
 }
 
 /**
+ * Suma 360 a las longitudes negativas de un grupo que cruza el meridiano 180,
+ * para que sus puntos queden seguidos. Devuelve longitudes de hasta 540.
+ */
+function unwrap<T extends { lat: number; lon: number }>(points: T[]): T[] {
+  let west = Infinity;
+  let east = -Infinity;
+  for (const { lon } of points) {
+    west = Math.min(west, lon);
+    east = Math.max(east, lon);
+  }
+  if (east - west <= 180) return points;
+  return points.map((p) => (p.lon < 0 ? { ...p, lon: p.lon + 360 } : p));
+}
+
+/**
  * Convex hull (Andrew's monotone chain) over raw [lon, lat] pairs. A convex
  * hull's vertex set is invariant under axis scaling (lon/lat degrees vs. a
  * projected km grid are just anisotropic scaling of each other), so this
@@ -111,7 +105,7 @@ export function dbscan<T extends { lat: number; lon: number }>(
 export function convexHull(points: { lat: number; lon: number }[]): [number, number][] {
   if (points.length < 3) return [];
 
-  const sorted = [...points].sort((a, b) => (a.lon === b.lon ? a.lat - b.lat : a.lon - b.lon));
+  const sorted = [...unwrap(points)].sort((a, b) => (a.lon === b.lon ? a.lat - b.lat : a.lon - b.lon));
   const cross = (
     o: { lat: number; lon: number },
     a: { lat: number; lon: number },
@@ -158,32 +152,52 @@ function convexHullAreaKm2(points: ClusterPoint[], centroidLat: number): number 
   return Math.abs(area) / 2;
 }
 
-export function summarizeCluster(points: ClusterPoint[]): ClusterSummary {
+export function summarizeCluster(original: ClusterPoint[]): ClusterSummary {
+  const points = unwrap(original);
   const centroidLat = points.reduce((s, p) => s + p.lat, 0) / points.length;
-  const centroidLon = points.reduce((s, p) => s + p.lon, 0) / points.length;
+  const lon = points.reduce((s, p) => s + p.lon, 0) / points.length;
+  const centroidLon = lon > 180 ? lon - 360 : lon;
 
+  const lowest = (values: number[]) => values.reduce((a, b) => Math.min(a, b));
+  const highest = (values: number[]) => values.reduce((a, b) => Math.max(a, b));
   const frps = points.map((p) => p.frp).filter((f) => Number.isFinite(f));
   const times = points.map((p) => p.acqAt.getTime());
-
-  const areaKm2 = convexHullAreaKm2(points, centroidLat);
+  const lats = points.map((p) => p.lat);
+  const lons = points.map((p) => p.lon);
 
   return {
     centroidLat,
     centroidLon,
     pointCount: points.length,
-    maxFrp: frps.length ? Math.max(...frps) : 0,
+    maxFrp: frps.length ? highest(frps) : 0,
     sumFrp: frps.reduce((s, f) => s + f, 0),
-    firstSeen: new Date(Math.min(...times)),
-    lastSeen: new Date(Math.max(...times)),
-    bbox: {
-      minLat: Math.min(...points.map((p) => p.lat)),
-      maxLat: Math.max(...points.map((p) => p.lat)),
-      minLon: Math.min(...points.map((p) => p.lon)),
-      maxLon: Math.max(...points.map((p) => p.lon)),
-    },
-    estHectares: areaKm2 * 100,
-    points,
+    firstSeen: new Date(lowest(times)),
+    lastSeen: new Date(highest(times)),
+    bbox: { minLat: lowest(lats), maxLat: highest(lats), minLon: lowest(lons), maxLon: highest(lons) },
+    estHectares: convexHullAreaKm2(points, centroidLat) * 100,
+    points: original,
   };
+}
+
+// Focos encadenados en sabanas o zonas agrícolas: un solo grupo de cientos de
+// km tendría un centro lejos del fuego. Las celdas son fijas para que cada
+// trozo se parezca entre ejecuciones.
+export const MAX_EXTENT_KM = 50;
+const SPLIT_DEGREES = 0.25;
+
+function splitWideCluster(points: ClusterPoint[]): ClusterSummary[] {
+  const whole = summarizeCluster(points);
+  const { bbox } = whole;
+  const extent = haversineKm({ lat: bbox.minLat, lon: bbox.minLon }, { lat: bbox.maxLat, lon: bbox.maxLon });
+  if (extent <= MAX_EXTENT_KM) return [whole];
+  const cells = new Map<string, ClusterPoint[]>();
+  for (const point of points) {
+    const key = `${Math.floor(point.lat / SPLIT_DEGREES)},${Math.floor(point.lon / SPLIT_DEGREES)}`;
+    const cell = cells.get(key);
+    if (cell) cell.push(point);
+    else cells.set(key, [point]);
+  }
+  return [...cells.values()].map((piece) => ({ ...summarizeCluster(piece), isPiece: true }));
 }
 
 // eps=2.5km / min_samples=3 come straight from the spec doc. Haven't had
@@ -197,5 +211,5 @@ export function clusterHotspots(
   epsKm: number = DEFAULT_EPS_KM,
   minSamples: number = DEFAULT_MIN_SAMPLES,
 ): ClusterSummary[] {
-  return dbscan(points, epsKm, minSamples).map(summarizeCluster);
+  return dbscan(points, epsKm, minSamples).flatMap(splitWideCluster);
 }
