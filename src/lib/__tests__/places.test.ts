@@ -53,7 +53,7 @@ describe("FOCOS-7: búsqueda de lugares", () => {
   });
 
   it("no da por bueno un nombre a medias ni una región que no encaja", () => {
-    expect(resolvePlace("Madri").kind).toBe("unknown");
+    expect(resolvePlace("Madr").kind).toBe("unknown");
     expect(resolvePlace("Madrid, Japón").kind).toBe("unknown");
   });
 

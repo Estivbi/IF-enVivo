@@ -1,7 +1,12 @@
 import Papa from "papaparse";
 
-// Bbox: España peninsular + Baleares + Canarias
-const SPAIN_BBOX = "-9.8,27.5,4.4,43.9";
+export type IngestArea = "world" | "es";
+
+// España: península, Baleares y Canarias enteras (El Hierro llega a -18,2).
+const AREA_BBOX: Record<IngestArea, string> = {
+  world: "-180,-90,180,90",
+  es: "-18.3,27.5,4.4,43.9",
+};
 const DAYS_BACK = 2;
 
 export type RawHotspot = {
@@ -33,17 +38,23 @@ function parseAcqDateTime(acqDate: string, acqTime: string): Date {
 
 export async function fetchFirmsHotspots(
   mapKey: string,
+  area: IngestArea,
   source: string = "VIIRS_NOAA20_NRT",
 ): Promise<RawHotspot[]> {
   // Never log `url` — it embeds FIRMS_MAP_KEY in the path.
-  const url = `https://firms.modaps.eosdis.nasa.gov/api/area/csv/${mapKey}/${source}/${SPAIN_BBOX}/${DAYS_BACK}`;
+  const url = `https://firms.modaps.eosdis.nasa.gov/api/area/csv/${mapKey}/${source}/${AREA_BBOX[area]}/${DAYS_BACK}`;
 
   const res = await fetch(url, { cache: "no-store" });
   if (!res.ok) {
     throw new Error(`FIRMS request failed: ${res.status} ${res.statusText}`);
   }
   const csv = await res.text();
-  return parseFirmsCsv(csv, source);
+  // FIRMS puede responder 200 con un mensaje de error en texto.
+  if (!csv.trimStart().startsWith("latitude,")) throw new Error("FIRMS did not return CSV data");
+  const hotspots = parseFirmsCsv(csv, source);
+  // Siempre hay fuego en algún sitio: un mundo vacío es un fallo de la fuente.
+  if (area === "world" && hotspots.length === 0) throw new Error("FIRMS returned no hotspots worldwide");
+  return hotspots;
 }
 
 export function parseFirmsCsv(csv: string, satellite: string): RawHotspot[] {

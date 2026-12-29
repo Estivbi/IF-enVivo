@@ -1,19 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
-import { z } from "zod";
-import { eq, max } from "drizzle-orm";
+import { max } from "drizzle-orm";
 import { db } from "@/db/client";
 import { fireEvents } from "@/db/schema";
+import { findFires, parseFiresQuery } from "@/lib/fires-query";
 import { checkRateLimit, clientIp } from "@/lib/rate-limit";
 
 // Public, read-only, no auth — cache aggressively so a traffic spike can't
 // hammer Neon directly (see .claude/agents/seguridad.md). Cache-Control
 // covers repeat requests for the same URL; checkRateLimit below covers the
 // case where a client varies the query string to dodge that cache.
-export const revalidate = 60;
-
-const querySchema = z.object({
-  status: z.enum(["active", "all"]).default("active"),
-});
+export const revalidate = 300;
 
 function describe(event: typeof fireEvents.$inferSelect): string {
   const parts = [`${event.pointCount} focos activos`];
@@ -31,21 +27,12 @@ export async function GET(req: NextRequest) {
     );
   }
 
-  const parsed = querySchema.safeParse({
-    status: req.nextUrl.searchParams.get("status") ?? undefined,
-  });
-
-  if (!parsed.success) {
-    return NextResponse.json(
-      { error: "Invalid query params", details: parsed.error.flatten() },
-      { status: 400 },
-    );
+  const parsed = parseFiresQuery(req.nextUrl.searchParams);
+  if (!parsed.ok) {
+    return NextResponse.json({ error: parsed.error }, { status: 400 });
   }
 
-  const rows =
-    parsed.data.status === "active"
-      ? await db.select().from(fireEvents).where(eq(fireEvents.status, "active"))
-      : await db.select().from(fireEvents);
+  const { rows, total, truncated } = await findFires(db, parsed.query);
 
   // Última detección guardada (no solo de los activos). No es la hora de la
   // última ingesta: una fecha antigua puede ser que no haya fuego o que el cron
@@ -59,6 +46,8 @@ export async function GET(req: NextRequest) {
     meta: {
       generatedAt: new Date().toISOString(),
       latestDetectionAt: latest?.toISOString() ?? null,
+      total,
+      truncated,
     },
     features: rows.map((event) => ({
       type: "Feature" as const,
@@ -71,6 +60,7 @@ export async function GET(req: NextRequest) {
         name: event.name,
         municipality: event.municipality,
         province: event.province,
+        countryCode: event.countryCode,
         status: event.status,
         pointCount: event.pointCount,
         maxFrp: event.maxFrp,
@@ -86,7 +76,7 @@ export async function GET(req: NextRequest) {
 
   return NextResponse.json(geojson, {
     headers: {
-      "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300",
+      "Cache-Control": "public, s-maxage=300, stale-while-revalidate=300",
     },
   });
 }

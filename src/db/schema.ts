@@ -8,6 +8,8 @@ import {
   timestamp,
   bigserial,
   index,
+  type PgDatabase,
+  type PgQueryResultHKT,
 } from "drizzle-orm/pg-core";
 
 export const fireEvents = pgTable(
@@ -17,6 +19,8 @@ export const fireEvents = pgTable(
     name: text("name"),
     municipality: text("municipality"),
     province: text("province"),
+    // ISO 3166-1 alfa-2, en mayúsculas.
+    countryCode: text("country_code").default("ES"),
     centroidLat: doublePrecision("centroid_lat").notNull(),
     centroidLon: doublePrecision("centroid_lon").notNull(),
     // active | inactive — the only status distinction we can back with a
@@ -32,7 +36,12 @@ export const fireEvents = pgTable(
     lastDetectedAt: timestamp("last_detected_at", { withTimezone: true }).notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (table) => [index("idx_fire_events_status").on(table.status)],
+  (table) => [
+    index("idx_fire_events_status").on(table.status),
+    index("idx_fire_events_country").on(table.countryCode, table.status),
+    index("idx_fire_events_position").on(table.centroidLat, table.centroidLon),
+    index("idx_fire_events_last_detected").on(table.lastDetectedAt),
+  ],
 );
 
 export const hotspotPoints = pgTable(
@@ -66,3 +75,6 @@ export type FireEvent = typeof fireEvents.$inferSelect;
 export type NewFireEvent = typeof fireEvents.$inferInsert;
 export type HotspotPoint = typeof hotspotPoints.$inferSelect;
 export type NewHotspotPoint = typeof hotspotPoints.$inferInsert;
+
+/** Cualquier driver de Postgres: Neon en producción, PGlite en los tests. */
+export type Database = PgDatabase<PgQueryResultHKT, Record<string, unknown>>;
