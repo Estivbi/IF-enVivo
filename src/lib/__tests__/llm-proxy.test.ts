@@ -29,7 +29,7 @@ describe("FOCOS-5: proxy del modelo", () => {
     const response = await handleChat(request(), { env, limit: allow, fetchFn });
     expect(response.status).toBe(200);
     const [url, init] = fetchFn.mock.calls[0];
-    expect(url).toBe("https://api.groq.com/openai/v1/chat/completions");
+    expect(url).toBe("https://ai-gateway.vercel.sh/v1/chat/completions");
     expect(new Headers(init.headers).get("authorization")).toBe("Bearer secreta");
     const sent = JSON.parse(String(init.body));
     expect(sent.model).toBe("openai/gpt-oss-120b");
@@ -92,6 +92,12 @@ describe("FOCOS-5: proxy del modelo", () => {
     const response = await handleChat(request(), { env, limit: allow, fetchFn });
     expect(response.status).toBe(502);
     expect(await response.text()).not.toContain("secreta");
+  });
+
+  it("el aviso de privacidad nombra al proveedor actual", () => {
+    const script = readFileSync("public/agentes/script.js", "utf8");
+    expect(script.match(/Vercel AI Gateway/g)).toHaveLength(2);
+    expect(script).not.toContain("Groq");
   });
 
   it("el manifiesto declara que la web paga el modelo", () => {
