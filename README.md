@@ -52,7 +52,10 @@ Next.js 15, TypeScript, Tailwind, MapLibre GL, Drizzle, Neon Postgres, Vercel. A
 
 ## Public API
 
-- `GET /api/fires` (`?status=active|all`): GeoJSON of fire events
+- `GET /api/fires` (`?status=active|all`): GeoJSON of fire events in Spain
+  - `?bbox=west,south,east,north`: fires in any area of the world (up to 1,000, strongest first)
+  - `?near=lon,lat`: the 50 nearest fires. At most one decimal, so nobody sends an exact position
+- `GET /api/places?q=`: places of the world by name
 - `GET /api/fires/:id/points`: raw detections of one fire
 
 CORS is open and requests are rate limited.
@@ -63,4 +66,4 @@ Satellite detections arrive 1 to 3 hours late and can be missed under dense clou
 
 ## Credits
 
-The browser runtime in `public/agentes/runtime/` is an unmodified copy from the `agentify-website` skill of [cognizant-ai-labs/agentic-web](https://github.com/cognizant-ai-labs/agentic-web), based on nsdeploy (Apache 2.0, see its `LICENSE.txt`). Fire data: NASA FIRMS. Geocoding: OpenStreetMap Nominatim.
+The browser runtime in `public/agentes/runtime/` is an unmodified copy from the `agentify-website` skill of [cognizant-ai-labs/agentic-web](https://github.com/cognizant-ai-labs/agentic-web), based on nsdeploy (Apache 2.0, see its `LICENSE.txt`). Fire data: NASA FIRMS. Geocoding: OpenStreetMap Nominatim. Places: [GeoNames](https://www.geonames.org) (CC BY 4.0).

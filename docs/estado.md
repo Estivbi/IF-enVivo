@@ -6,3 +6,6 @@
 
 ## En revisión: FOCOS-2
 Web agéntica en `public/agentes/` (rama `focos-2/web-agentica`), pendiente de aprobar la spec. Siguiente: FOCOS-3, ayuntamiento de prueba en otro origen.
+
+## En curso: FOCOS-7
+Consulta mundial. Hechos los datos y la API; faltan `check_fires` y la red de agentes, que esperan a FOCOS-5. Antes de mergear hay que aplicar `drizzle/0004_country_code.sql` en Neon.
