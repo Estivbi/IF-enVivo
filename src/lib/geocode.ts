@@ -31,8 +31,8 @@ export type GeocodedPlace = {
 
 /**
  * Reverse-geocodes a fire_event centroid via Nominatim. Rate-limited to
- * 1 req/sec (module-level throttle) — call only lazily, when
- * fire_events.name IS NULL, and cache the result in the DB row.
+ * 1 req/sec (module-level throttle): solo para incendios nuevos en España o
+ * junto a sus fronteras, con un máximo por ejecución (ver ingest.ts).
  */
 export async function reverseGeocode(
   lat: number,
@@ -45,6 +45,7 @@ export async function reverseGeocode(
   const res = await fetch(url, {
     headers: { "User-Agent": userAgent },
     cache: "no-store",
+    signal: AbortSignal.timeout(10_000),
   });
 
   if (!res.ok) {
@@ -71,10 +72,4 @@ export async function reverseGeocode(
     province,
     countryCode: address.country_code ?? null,
   };
-}
-
-// The FIRMS bbox (PROMPT_INICIAL.md §3.1) also catches northern Algeria and
-// Morocco — filter to Spain only once we know the country from geocoding.
-export function isSpain(place: GeocodedPlace): boolean {
-  return place.countryCode === "es";
 }

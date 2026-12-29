@@ -8,7 +8,7 @@ Fuente de verdad para los agentes y las personas que trabajan en este repositori
 
 ## Qué es FOCOS
 
-Mapa de incendios en España casi en tiempo real, detectados automáticamente a partir de datos satelitales (NASA FIRMS/VIIRS). Se está ampliando con una capa de agentes para el Open Agentic Web Challenge (entrega: 11 ene 2027).
+Mapa de incendios casi en tiempo real, detectados automáticamente a partir de datos satelitales (NASA FIRMS/VIIRS). Nació para España y guarda datos de todo el mundo (FOCOS-7); la portada aún muestra solo España. Se está ampliando con una capa de agentes para el Open Agentic Web Challenge (entrega: 11 ene 2027).
 
 Tablero de tickets: sin tracker externo, tickets en `docs/backlog/`. Decisiones de arquitectura en `docs/adr/`. Estado actual en `docs/estado.md`.
 
@@ -62,7 +62,8 @@ Variables en `.env.example`.
 
 ## Particularidades del proyecto
 
-- API pública sin autenticación y de solo lectura: `GET /api/fires` y `GET /api/fires/:id/points`, con CORS abierto y rate limiting. `/api/cron/ingest` exige `CRON_SECRET`.
+- API pública sin autenticación y de solo lectura: `GET /api/fires` y `GET /api/fires/:id/points`, con CORS abierto, y `GET /api/places`, solo para la propia web. Todas con rate limiting.
+- `near` admite un decimal como máximo: la posición exacta no sale del navegador. `/api/cron/ingest` exige `CRON_SECRET`.
 - Cero servicios de pago sin un ADR que lo justifique.
 - La detección es siempre automática: sin listas de incendios a mano.
 - Sin niveles de gravedad ni tendencias inventadas, solo activo o inactivo (ADR-0002 y ADR-0004).
