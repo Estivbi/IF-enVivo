@@ -17,7 +17,7 @@ export function registerActions(actions) {
           minLength: 2,
           maxLength: 80,
           description:
-            "Town or city, with its country if the visitor gave it, as in 'Valencia, Venezuela'. Also a candidate id, or mi-ubicacion for the location the visitor shared on the page.",
+            "Town or city, never a whole country or region, with its country if the visitor gave it, as in 'Valencia, Venezuela'. Also a candidate id, or mi-ubicacion for the location the visitor shared on the page.",
         },
         includePast: { type: "boolean", description: "true only if the visitor asks about past fires." },
       },

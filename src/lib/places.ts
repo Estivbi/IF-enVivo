@@ -30,6 +30,8 @@ type Entry = { place: Place; population: number; names: string[] };
 export type Resolution =
   | { kind: "found"; place: Place }
   | { kind: "ambiguous"; candidates: Place[] }
+  /** Un país o una región: hace falta una población. */
+  | { kind: "area" }
   | { kind: "unknown" };
 
 const MAX_RESULTS = 8;
@@ -80,6 +82,16 @@ const US_STATES: Record<string, string> = {
   ri: "rhode island", sc: "south carolina", sd: "south dakota", tn: "tennessee", tx: "texas", ut: "utah",
   vt: "vermont", va: "virginia", wa: "washington", wv: "west virginia", wi: "wisconsin", wy: "wyoming",
 };
+// Los nombres en español de las regiones y las islas que GeoNames da en inglés.
+const SPANISH_REGIONS: Record<string, string> = {
+  andalucia: "andalusia", aragon: "aragon", baleares: "balearic islands", "islas baleares": "balearic islands",
+  mallorca: "balearic islands", menorca: "balearic islands", canarias: "canary islands", "islas canarias": "canary islands",
+  tenerife: "canary islands", "gran canaria": "canary islands", lanzarote: "canary islands", fuerteventura: "canary islands",
+  "la gomera": "canary islands", "el hierro": "canary islands", "castilla la mancha": "castille la mancha",
+  "castilla y leon": "castille and leon", cataluna: "catalonia", catalunya: "catalonia", "pais vasco": "basque country",
+  euskadi: "basque country", navarra: "navarre", "comunidad valenciana": "valencia", "comunitat valenciana": "valencia",
+  "comunidad de madrid": "madrid", "region de murcia": "murcia",
+};
 const MAX_AREAS = 3;
 const countryNames = ["es", "en"].map((lang) => new Intl.DisplayNames([lang], { type: "region" }));
 const areasByCountry = new Map<string, Set<string>>();
@@ -100,24 +112,34 @@ function inCountry({ place }: Entry, area: string): boolean {
 
 function inRegion({ place }: Entry, area: string): boolean {
   const region = normalize(place.region);
-  return region === area || (place.countryCode === "US" && own(US_STATES, area) === region);
+  return (
+    region === area ||
+    (place.countryCode === "US" && own(US_STATES, area) === region) ||
+    (place.countryCode === "ES" && own(SPANISH_REGIONS, area) === region)
+  );
 }
 
 const inArea = (entry: Entry, area: string) => inCountry(entry, area) || inRegion(entry, area);
 
-let known: Set<string> | null = null;
+let areaIndex: { countries: Set<string>; regions: Set<string> } | null = null;
 
-/** Si es un país o una región del listado. «Andalucía» no lo es: GeoNames dice «Andalusia». */
-function isKnownArea(area: string): boolean {
-  if (!known) {
-    known = new Set([...Object.keys(COUNTRY_ALIASES), ...Object.keys(US_STATES)]);
-    for (const { place } of data().entries) known.add(normalize(place.region));
-    for (const code of new Set(data().entries.map((entry) => entry.place.countryCode))) {
-      for (const name of countryAreas(code)) known.add(name);
-    }
+function knownAreas() {
+  if (!areaIndex) {
+    const { entries } = data();
+    const codes = new Set(entries.map((entry) => entry.place.countryCode));
+    areaIndex = {
+      countries: new Set([...Object.keys(COUNTRY_ALIASES), ...[...codes].flatMap((code) => [...countryAreas(code)])]),
+      regions: new Set([
+        ...Object.keys(US_STATES),
+        ...Object.keys(SPANISH_REGIONS),
+        ...entries.map((entry) => normalize(entry.place.region)).filter(Boolean),
+      ]),
+    };
   }
-  return known.has(area);
+  return areaIndex;
 }
+
+const isKnownArea = (area: string) => knownAreas().countries.has(area) || knownAreas().regions.has(area);
 
 const areasOf = (parts: string[]) => [...new Set(parts.filter(Boolean))];
 
@@ -167,17 +189,15 @@ function sameName(name: string, matches: Entry[]): Entry[] {
   const top = titled[0].population;
   const muchLarger = (entry: Entry) => top < entry.population * AMBIGUOUS_RATIO;
   const samePrefix = (entry: Entry) => entry.names[0].slice(0, 3) === name.slice(0, 3);
-  // «Roma» es la de Italia aunque haya otra Roma pequeña.
-  const translated = other.filter((entry) => samePrefix(entry) && muchLarger(entry));
-  if (translated.length > 0) return largest(translated);
   const rivals = other.filter(
     (entry) =>
-      muchLarger(entry) ||
       (samePrefix(entry) && entry.population >= top * AMBIGUOUS_RATIO) ||
       // «Gerona» también es Girona, mayor que la Gerona de Filipinas.
       (entry.population > top && editDistance(entry.names[0], name) <= 2),
   );
-  return [...largest(titled), ...rivals];
+  // Delante, las mucho mayores: «Roma» y «Filadelfia» suelen ser las famosas.
+  const famous = other.filter(muchLarger);
+  return [...new Set([...famous.filter(samePrefix), titled[0], ...famous, ...largest(titled), ...rivals])];
 }
 
 /** Quita los que se leen igual: ni una persona ni el asistente podrían distinguirlos. */
@@ -209,18 +229,58 @@ function candidatesIn(name: string, named: Entry[], areas: string[]): { fits: bo
   return { fits: true, places: distinct(groups.flatMap((group) => sameName(name, group))) };
 }
 
+/**
+ * `name` es un país o una región, sin más. Devuelve los lugares de esa zona que se
+ * llaman igual («México», «Murcia»), o null si es la zona entera («Grecia»).
+ */
+function withinArea(name: string, named: Entry[]): Entry[] | null {
+  const inside = data().entries.filter((entry) => inArea(entry, name));
+  // Un pueblo de Huila que se llama Colombia no es lo que se pide con «Colombia».
+  const cities = named.filter(
+    (e) => inArea(e, name) && (e.names[0] === `${name} city` || e.population >= inside[0].population * AMBIGUOUS_RATIO),
+  );
+  if (cities.length > 0) return knownAreas().countries.has(name) ? cities : named;
+  // «Granada» es antes la ciudad que el país; «Asturias», antes la región que un pueblo filipino.
+  const people = inside.reduce((sum, entry) => sum + entry.population, 0);
+  return named.length > 0 && named[0].population > people * AMBIGUOUS_RATIO ? named : null;
+}
+
 /** Un único lugar para un nombre o un id, o los candidatos si no está claro. */
 export function resolvePlace(query: string): Resolution {
   const byId = findPlaceById(query.trim());
   if (byId) return { kind: "found", place: byId };
 
-  const parts = query.split(",").map(normalize);
+  // «Valencia (Venezuela)» y «Perth Australia» valen lo mismo que con coma.
+  const attempts = [query, query.replace(/[()]/g, ","), ...splitTail(query)];
+  for (const attempt of attempts) {
+    const result = resolveParts(attempt.split(",").map(normalize).filter(Boolean));
+    if (result.kind !== "unknown") return result;
+  }
+  return { kind: "unknown" };
+}
+
+/** «San José Costa Rica» → «san jose, costa rica», si el final es un país o una región. */
+function splitTail(query: string): string[] {
+  const words = normalize(query).split(" ");
+  return [1, 2, 3]
+    .filter((size) => size < words.length)
+    .map((size) => [words.slice(0, -size).join(" "), words.slice(-size).join(" ")])
+    .filter(([, tail]) => tail.length > 2 && isKnownArea(tail))
+    .map((pair) => pair.join(","));
+}
+
+function resolveParts(parts: string[]): Resolution {
   // Algún nombre lleva coma («Mianzhu, Deyang, Sichuan»): se prueba primero sin ella.
   for (let size = 1; size <= Math.min(parts.length, MAX_AREAS); size++) {
     const name = parts.slice(0, size).join(" ").trim();
     const areas = areasOf(parts.slice(size));
     if (!name || areas.length > MAX_AREAS) continue;
-    const named = data().entries.filter((entry) => entry.names.includes(name));
+    let named = data().entries.filter((entry) => entry.names.includes(name));
+    if (parts.length === 1 && (name.length > 2 || own(COUNTRY_ALIASES, name)) && isKnownArea(name)) {
+      const cities = withinArea(name, named);
+      if (!cities) return { kind: "area" };
+      named = cities;
+    }
     if (named.length === 0) continue;
     const { fits, places } = candidatesIn(name, named, areas);
     if (fits && places.length === 1) return { kind: "found", place: places[0] };

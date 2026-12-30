@@ -122,7 +122,7 @@ describe("FOCOS-7: búsqueda de lugares", () => {
     expect(result.candidates.map((c) => c.countryCode)).toEqual(expect.arrayContaining(countries));
   });
 
-  it.each(["Canadá", "Grecia", "Greece", "Australia", "Chile", "Ucrania", "India", "Marruecos", "Portugal", "UK", "Andalucía", "Asturias", "Arizona", "Cataluña", "La Gomera"])(
+  it.each(["Canadá", "Grecia", "Greece", "Australia", "Chile", "Ucrania", "India", "Marruecos", "Portugal", "UK", "Andalucía", "Asturias", "Arizona", "Florida", "Colombia", "Cataluña", "La Gomera"])(
     "«%s» es un país o una región: pide una población en vez de elegir un pueblo de otro sitio",
     (query) => expect(resolvePlace(query)).toEqual({ kind: "area" }),
   );
@@ -131,6 +131,11 @@ describe("FOCOS-7: búsqueda de lugares", () => {
     "«%s» también es una ciudad de ese país o región",
     (query, countryCode) => expect(resolvePlace(query)).toMatchObject({ kind: "found", place: { countryCode } }),
   );
+
+  it("«Granada» es la ciudad, no el país del Caribe", () => {
+    const result = resolvePlace("Granada");
+    expect(result.kind === "ambiguous" && result.candidates[0].countryCode).toBe("ES");
+  });
 
   it("la ciudad mucho mayor sale entre los candidatos", () => {
     const result = resolvePlace("Filadelfia");

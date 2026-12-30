@@ -11,6 +11,7 @@ const TEXT = {
     broken: "El asistente no ha cargado. Puedes usar la página igualmente.",
     errors: {
       place: "No encuentro ese lugar. Prueba con una población mayor cercana y su país, o comparte tu ubicación.",
+      area: "Eso es un país o una región. Escribe una ciudad o un pueblo de allí.",
       data: "Los datos no están disponibles ahora mismo.",
       ambiguous: "¿Qué lugar buscas? Si no está, añade su región o su país.",
     },
@@ -44,6 +45,7 @@ const TEXT = {
     broken: "The assistant could not load. You can still use the page.",
     errors: {
       place: "I cannot find that place. Try a larger town nearby and its country, or share your location.",
+      area: "That is a country or a region. Type a city or town there.",
       data: "The data is not available right now.",
       ambiguous: "Which place do you mean? If it is not here, add its region or country.",
     },

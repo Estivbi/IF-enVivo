@@ -46,9 +46,9 @@ export function approximate(origin) {
   return origin && [Math.round(origin[0] * 10) / 10, Math.round(origin[1] * 10) / 10];
 }
 
-/** Coordenadas escritas a mano: no se envían, podrían ser la posición exacta. */
+/** Coordenadas, códigos Plus o enlaces de mapas escritos a mano: no se envían, podrían ser la posición exacta. */
 const looksLikeCoordinates = (text) =>
-  (text.match(/\p{Nd}+/gu) ?? []).length > 1 || /\p{Nd}\s*[°º˚]|\p{Nd}{10}/u.test(text);
+  (text.match(/\p{Nd}+/gu) ?? []).length > 1 || /\p{Nd}\s*[°º˚]|\p{Nd}{10}|\p{No}|\+|:\/\//u.test(text);
 
 const failure = (reason, code = "data", extra = {}) => ({ ok: false, code, reason, ...extra, notice: NOTICE });
 
@@ -82,6 +82,9 @@ async function locate(place, location, fetchFn) {
   if (answer?.kind === "ambiguous" && Array.isArray(answer.candidates)) {
     const candidates = answer.candidates.map(withoutCoords);
     return { error: failure("No está claro qué lugar es: hay que elegir uno.", "ambiguous", { candidates }) };
+  }
+  if (answer?.kind === "area") {
+    return { error: failure("Es un país o una región entera: hace falta una población.", "area") };
   }
   if (answer?.kind === "unknown") {
     return { error: failure("No se conoce ese lugar. Prueba con una población cercana y su país.", "place") };
