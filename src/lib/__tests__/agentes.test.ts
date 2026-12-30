@@ -126,7 +126,7 @@ describe("FOCOS-7: check_fires en cualquier lugar", () => {
     expect(urls).toHaveLength(1);
   });
 
-  it.each([undefined, "", " a ", "a".repeat(81), "mi-ubicacion", "40.41678,-3.70379", "40.4N 3.7W", "40°25' N", "40, -3", "40º N", "40º25'12\" N 3º42'13\" W", "40 25 12 N 3 42 13 W", "lat 40 41678 lon 3 70379", "404167800370379", "8CGRCP8W+XX", "C7XQ+XF Madrid", "https://maps.app.goo.gl/x", "⁴⁰·⁴¹⁶⁸"])("con el lugar «%s» no pide nada", async (place) => {
+  it.each([undefined, "", " a ", "a".repeat(81), "mi-ubicacion", "40.41678,-3.70379", "40.4N 3.7W", "40°25' N", "40, -3", "40º N", "40º25'12\" N 3º42'13\" W", "40 25 12 N 3 42 13 W", "lat 40 41678 lon 3 70379", "404167800370379", "8CGRCP8W+XX", "C7XQ+XF Madrid", "https://maps.app.goo.gl/x", "⁴⁰·⁴¹⁶⁸", "maps.app.goo.gl/AbC", "filled.count.soap"])("con el lugar «%s» no pide nada", async (place) => {
     const { fetchFn, urls } = api();
     expect(await checkFires({ place, fetchFn, now: NOW })).toMatchObject({ ok: false, code: "place" });
     expect(urls).toEqual([]);
