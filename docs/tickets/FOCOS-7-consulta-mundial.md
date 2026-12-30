@@ -49,7 +49,7 @@ Con 105.000 detecciones inventadas y repartidas al azar, agrupar tarda 0,3 s y l
 Se corrigió que los incendios de la frontera con Portugal salieran como portugueses, que un fallo de Nominatim dejara sin mostrar los de España, que un incendio que supera los 50 km quedara duplicado y que un corte a media escritura perdiera detecciones.
 
 ### Parte 2
-Los dos verificadores se pasaron con contexto limpio antes de la PR. Se corrigió que un nombre alternativo eligiera otra ciudad («Tortosa» daba Tartus, en Siria), que una consulta anterior del asistente tapara la de la persona, que la ubicación tardía pisara lo escrito y que unas coordenadas escritas a mano salieran del navegador. En la segunda pasada: «Gerona» daba Filipinas, «Paradise, CA» daba Canadá, y algunos candidatos volvían a ser ambiguos al elegirlos. Repetida la consulta con nombre, región y país para los 69.472 lugares, se resuelven todos salvo una decena. En la tercera: «Grecia» daba un pueblo de Nueva York; ahora pide una población.
+Los dos verificadores se pasaron con contexto limpio antes de la PR. Se corrigió que un nombre alternativo eligiera otra ciudad («Tortosa» daba Tartus, en Siria), que una consulta anterior del asistente tapara la de la persona, que la ubicación tardía pisara lo escrito y que unas coordenadas escritas a mano salieran del navegador. En la segunda pasada: «Gerona» daba Filipinas, «Paradise, CA» daba Canadá, y algunos candidatos volvían a ser ambiguos al elegirlos. Repetida la consulta con nombre, región y país para los 69.472 lugares, se resuelven todos salvo una decena. En la tercera: «Grecia» daba un pueblo de Nueva York; ahora pide una población. En la cuarta: «Ruanda» daba Angola y «La Palma, España», un pueblo de Huelva; un test recorre ya todos los países en los dos idiomas.
 
 ## Deuda
 - Quien pida muchas zonas distintas a propósito aún puede gastar la salida de datos de Neon; solo lo frena el límite de 60 peticiones por minuto.
@@ -57,7 +57,7 @@ Los dos verificadores se pasaron con contexto limpio antes de la PR. Se corrigi�
 - Un incendio puede seguir activo hasta 48 h: mientras FIRMS lo incluye en su ventana de dos días, no se cierra. Ya pasaba antes.
 - Fuera de España, junto a una frontera, el país puede ser el del pueblo vecino.
 - Una región extranjera poco poblada puede dar una ciudad de otro sitio con ese nombre («Delaware» da la de Ohio); la respuesta siempre dice qué lugar ha usado.
-- Las regiones se reconocen en inglés (GeoNames) y, las de España, también en español. En otro idioma salen candidatos; si además lleva el país, se resuelve.
+- Las regiones se reconocen en inglés (GeoNames) y, las de España, también en español. Con otras puede salir una población que se llame así («Lombardía» da la de México); la respuesta dice cuál ha usado.
 - Con la regla de la décima parte, «León», «Guadalajara» y «Cuenca» van a México y Ecuador sin preguntar. Lo decide Carol.
 - Las coordenadas escritas en el chat sí llegan al proveedor del modelo; el aviso legal pide no escribir datos personales.
 - Si Neon falla al contar peticiones, `/api/places` y `/api/fires` responden 500 y el error puede dejar la IP en los registros del servidor. Ya pasaba antes; conviene un ticket.

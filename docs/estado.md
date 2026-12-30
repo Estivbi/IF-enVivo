@@ -1,7 +1,7 @@
 # Estado (30 dic 2026)
 
 - En producción: mapa, "incendios cerca de mí", `/embed` y API pública con CORS.
-- Pendiente: hora de la última ingesta, red de agentes para el concurso.
+- Pendiente: hora de la última ingesta.
 - `npm audit --omit=dev` da 0 avisos. Los de desarrollo están en FOCOS-8.
 
 ## FOCOS-2
