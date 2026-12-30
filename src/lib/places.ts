@@ -60,9 +60,12 @@ function data() {
   return cache;
 }
 
+// Formas habituales que no son ni el código ni el nombre oficial.
+const COUNTRY_ALIASES: Record<string, string> = { uk: "GB", usa: "US" };
 const countryNames = ["es", "en"].map((lang) => new Intl.DisplayNames([lang], { type: "region" }));
 
 function inArea({ place }: Entry, area: string): boolean {
+  if (COUNTRY_ALIASES[area] === place.countryCode) return true;
   const names = [place.region, place.countryCode, ...countryNames.map((n) => n.of(place.countryCode) ?? "")];
   return names.some((name) => normalize(name) === area);
 }

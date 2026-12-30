@@ -201,7 +201,7 @@ describe("FOCOS-2: manifiesto y red", () => {
     expect(agents[1].tools).toContain("website_check_fires");
   });
   it("FOCOS-7: focos.network.json sale de focos.hocon", () => {
-    const source = parseHocon(readFileSync("public/agentes/focos.hocon", "utf8"));
+    const source = parseHocon(readFileSync("public/agentes/focos.hocon", "utf8")) as { tools: object[] };
     source.tools.push({ name: "website_check_fires", toolbox: "website_check_fires" });
     expect(read("focos.network.json")).toEqual(source);
   });

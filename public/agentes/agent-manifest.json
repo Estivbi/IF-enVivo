@@ -5,13 +5,13 @@
       "name": "focos",
       "front_man": "guia",
       "hocon": "./focos.network.json",
-      "description": "Ask whether there is a wildfire near a place in Spain. Not an official alert.",
+      "description": "Ask whether there is a wildfire near any place in the world. Not an official alert.",
       "tags": [
         "agentified-website"
       ],
       "sample_queries": [
-        "¿Hay algún incendio cerca de Valencia?",
-        "Is there a fire near my location?",
+        "¿Hay algún incendio cerca de Sevilla?",
+        "Is there a fire near Perth, Australia?",
         "Can you evacuate me?"
       ]
     }

@@ -1,7 +1,9 @@
 // Cálculo determinista: el modelo nunca estima distancias ni antigüedad.
 
 const MAX_FIRES = 3;
-const NOTICE = "No es un aviso oficial. En una emergencia, llama al 112.";
+const MY_LOCATION = "mi-ubicacion";
+const NOTICE =
+  "No es un aviso oficial. En una emergencia, llama al número de emergencias local (112 en España y el resto de la UE).";
 
 /**
  * @param {[number, number]} a [lon, lat]
@@ -25,6 +27,7 @@ export function nearestFires(features, origin) {
     .map((feature) => ({
       municipality: feature.properties.municipality,
       province: feature.properties.province,
+      countryCode: feature.properties.countryCode,
       status: feature.properties.status,
       distanceKm: Math.round(distanceKm(origin, feature.geometry.coordinates)),
       lastDetectedAt: feature.properties.lastDetectedAt,
@@ -43,43 +46,82 @@ export function approximate(origin) {
   return origin && [Math.round(origin[0] * 10) / 10, Math.round(origin[1] * 10) / 10];
 }
 
-const failure = (reason, code = "data") => ({ ok: false, code, reason, notice: NOTICE });
+const failure = (reason, code = "data", extra = {}) => ({ ok: false, code, reason, ...extra, notice: NOTICE });
+
+const withoutCoords = ({ id, name, region, countryCode }) => ({ id, name, region, countryCode });
+
+async function readJson(fetchFn, url) {
+  try {
+    const response = await fetchFn(url);
+    return response.ok ? await response.json() : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Punto exacto y nombre del lugar pedido, o el fallo que hay que devolver. */
+async function locate(place, location, fetchFn) {
+  const query = typeof place === "string" ? place.trim() : "";
+  if (query === MY_LOCATION) {
+    return location
+      ? { origin: location, resolvedPlace: { name: MY_LOCATION, region: null, countryCode: null } }
+      : { error: failure("La persona no ha compartido su ubicación en la página.", "place") };
+  }
+  if (query.length < 2 || query.length > 80) {
+    return { error: failure("Falta el lugar: escribe una población o comparte tu ubicación en la página.", "place") };
+  }
+  const answer = await readJson(fetchFn, `/api/places?resolve=1&q=${encodeURIComponent(query)}`);
+  if (answer?.kind === "found" && Array.isArray(answer.place?.coords)) {
+    const { name, region, countryCode, coords } = answer.place;
+    return { origin: coords, resolvedPlace: { name, region, countryCode } };
+  }
+  if (answer?.kind === "ambiguous" && Array.isArray(answer.candidates)) {
+    const candidates = answer.candidates.map(withoutCoords);
+    return { error: failure("Hay varios lugares con ese nombre: hay que elegir uno.", "ambiguous", { candidates }) };
+  }
+  if (answer?.kind === "unknown") {
+    return { error: failure("No se conoce ese lugar. Prueba con una población cercana y su país.", "place") };
+  }
+  return { error: failure("No se ha podido buscar el lugar.") };
+}
 
 /**
  * @param {object} options
- * @param {[number, number] | null} options.origin
+ * @param {string} [options.place] Nombre, id de /api/places o "mi-ubicacion"
+ * @param {[number, number] | null} [options.location] Ubicación compartida
+ * @param {boolean} [options.coarse] Mide desde la ubicación redondeada (asistente)
  * @param {boolean} [options.includePast]
  * @param {(url: string) => Promise<Response>} [options.fetchFn]
  * @param {Date} [options.now]
  * @returns {Promise<any>}
  */
-export async function checkFires({ origin, includePast = false, fetchFn = (url) => fetch(url), now = new Date() }) {
-  if (!origin) {
-    return failure("Falta el lugar: elige una capital o comparte tu ubicación en la página.", "place");
-  }
-  let data;
-  try {
-    const response = await fetchFn(includePast ? "/api/fires?status=all" : "/api/fires");
-    if (!response.ok) {
-      return failure(`Los datos de incendios no están disponibles (HTTP ${response.status}).`);
-    }
-    data = await response.json();
-  } catch {
-    return failure("No se han podido leer los datos de incendios.");
-  }
-  const unexpected = "Los datos de incendios han llegado con un formato inesperado.";
+export async function checkFires({
+  place,
+  location = null,
+  coarse = false,
+  includePast = false,
+  fetchFn = (url) => fetch(url),
+  now = new Date(),
+}) {
+  const { error, origin, resolvedPlace } = await locate(place, location, fetchFn);
+  if (error) return error;
+
+  // Un decimal como máximo: la posición exacta no sale del navegador.
+  const near = approximate(origin);
+  const data = await readJson(fetchFn, `/api/fires?near=${near.join()}${includePast ? "&status=all" : ""}`);
   if (!Array.isArray(data?.features) || !data.meta) {
-    return failure(unexpected);
+    return failure("Los datos de incendios no están disponibles.");
   }
   let fires;
   try {
-    fires = nearestFires(data.features, origin);
+    fires = nearestFires(data.features, coarse && resolvedPlace.name === MY_LOCATION ? near : origin);
   } catch {
-    return failure(unexpected);
+    return failure("Los datos de incendios han llegado con un formato inesperado.");
   }
   const latest = data.meta.latestDetectionAt;
   return {
     ok: true,
+    resolvedPlace: { ...resolvedPlace, countryCode: resolvedPlace.countryCode ?? data.meta.countryCode ?? null },
     fires,
     latestDetectionAt: latest,
     dataAgeHours: latest ? Math.floor((now.getTime() - Date.parse(latest)) / 3_600_000) : null,

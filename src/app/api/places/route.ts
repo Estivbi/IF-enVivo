@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { searchPlaces } from "@/lib/places";
+import { resolvePlace, searchPlaces } from "@/lib/places";
 import { checkRateLimit, clientIp } from "@/lib/rate-limit";
 
 const querySchema = z.string().trim().min(2).max(80);
 
-/** Lugares del mundo por nombre. No se guarda lo que se busca. */
+/** Lugares del mundo por nombre; con `resolve=1`, un único lugar o los candidatos. No se guarda lo que se busca. */
 export async function GET(req: NextRequest) {
   const { allowed } = await checkRateLimit(`places:${clientIp(req)}`);
   if (!allowed) {
@@ -17,8 +17,10 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "q must have between 2 and 80 characters" }, { status: 400 });
   }
 
+  const resolve = req.nextUrl.searchParams.get("resolve") === "1";
+  const result = resolve ? resolvePlace(query.data) : { places: searchPlaces(query.data) };
   return NextResponse.json(
-    { places: searchPlaces(query.data), attribution: "GeoNames (CC BY 4.0), https://www.geonames.org" },
+    { ...result, attribution: "GeoNames (CC BY 4.0), https://www.geonames.org" },
     { headers: { "Cache-Control": "public, s-maxage=86400" } },
   );
 }

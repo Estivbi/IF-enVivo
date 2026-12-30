@@ -5,7 +5,7 @@ import "./agentes.css";
 
 export const metadata: Metadata = {
   title: "FOCOS · ¿Hay fuego cerca?",
-  description: "Pregunta por incendios cerca de un lugar de España, con datos de satélite.",
+  description: "Pregunta por incendios cerca de cualquier lugar del mundo, con datos de satélite.",
   alternates: { canonical: "/agentes" },
 };
 
@@ -35,14 +35,14 @@ export default function AgentesPage() {
         <div>
           <h1 className="text-3xl font-bold text-white" data-text="title">¿Hay fuego cerca?</h1>
           <p className="mt-2 text-gray-300" data-text="intro">
-            Incendios detectados por satélite en España. No es un aviso oficial: en una emergencia, llama al 112.
+            Incendios de todo el mundo detectados por satélite. No es un aviso oficial: en una emergencia, llama al 112 en la UE o a tu número de emergencias local.
           </p>
         </div>
 
         <section className="rounded-lg border border-gray-700 bg-gray-900 p-4">
           <form id="query" className="flex flex-wrap items-center gap-2">
             <label htmlFor="place" className="text-sm text-gray-300" data-text="place">Lugar</label>
-            <select id="place" className={control} />
+            <input id="place" type="text" autoComplete="off" maxLength={80} className={`${control} min-w-0 flex-1`} />
             <button type="button" id="share" className={control} data-text="share">Usar mi ubicación</button>
             <label className="flex min-h-11 w-full items-center gap-2 text-sm text-gray-300">
               <input type="checkbox" id="past" className="size-4 accent-orange-500" />
