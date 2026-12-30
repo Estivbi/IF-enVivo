@@ -31,14 +31,14 @@ export function EmbedMap({ fireId }: { fireId?: string }) {
 
   return (
     <div className="relative h-screen w-screen">
-      <FiresMap fires={fires} selectedId={selectedId} onSelect={setSelectedId} embed />
+      <FiresMap fires={fires} selectedId={selectedId} onSelect={setSelectedId} />
       <a
         href="/"
         target="_blank"
         rel="noopener noreferrer"
-        className="absolute bottom-2 left-2 z-10 flex items-center gap-1.5 rounded bg-gray-900/85 px-2.5 py-1.5 text-xs font-medium text-white shadow backdrop-blur transition hover:bg-gray-900"
+        className="absolute bottom-2 left-2 z-10 flex min-h-11 items-center rounded border border-field bg-white px-3 text-sm font-medium text-ink hover:bg-hover"
       >
-        🔥 FOCOS
+        FOCOS
       </a>
     </div>
   );
