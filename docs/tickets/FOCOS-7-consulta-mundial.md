@@ -60,6 +60,8 @@ Los dos verificadores se pasaron con contexto limpio antes de la PR. Se corrigi�
 - Un nombre que solo figura como alternativo puede dar un lugar lejano: «Doñana» da un pueblo de Mozambique y «Moncayo», uno de Filipinas. La respuesta dice cuál ha usado. Conviene preguntar en esos casos.
 - Las regiones se reconocen en inglés (GeoNames) y, las de España, también en español. Con otras puede salir una población que se llame así («Lombardía» da la de México); la respuesta dice cuál ha usado.
 - El umbral más bajo para los lugares de España espera a que Carol lo valide. Se probó a bajarlo para todos, pero entonces preguntaban «Boston», «San Francisco» y «Washington».
+- El mismo umbral hace que también pregunten «Laredo», «Durango», «Loja», «Alameda», «Timón» y «San Ildefonso».
+- Solo se ofrecen cinco candidatos: en «Concepción», «La Unión» y «Dolores» la de España se queda fuera. Con el país sí sale.
 - Las coordenadas escritas en el chat sí llegan al proveedor del modelo; el aviso legal pide no escribir datos personales.
 - Si Neon falla al contar peticiones, `/api/places` y `/api/fires` responden 500 y el error puede dejar la IP en los registros del servidor. Ya pasaba antes; conviene un ticket.
 - Los nombres de lugares pueden venir de OpenStreetMap y llegan al modelo como datos; la red solo tiene una acción, de lectura.
