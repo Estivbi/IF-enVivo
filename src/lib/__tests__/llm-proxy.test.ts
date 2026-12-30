@@ -183,7 +183,7 @@ describe("FOCOS-5: proxy del modelo", () => {
   });
 
   it.each([
-    ["que crece al reenviarla", `[${Array(15_000).fill("1e20").join(",")}]`, 413],
+    ["que crece al reenviarla", `[${Array(10_000).fill("1e20").join(",")}]`, 413],
     ["demasiado anidada", `${"[".repeat(20_000)}${"]".repeat(20_000)}`, 400],
   ])("rechaza una petición %s sin gastar cupo", async (_name, value, status) => {
     const fetchFn = provider();

@@ -12,7 +12,8 @@
 
 ## Riesgos conocidos
 - El proxy acepta cualquier prompt de quien falsifique `Origin` fuera del navegador. El coste lo acotan los límites, el saldo y el presupuesto que se ponga en la clave.
-- Con unas 13 IP se puede agotar el cupo diario de todos. Si pasa, añadir Vercel BotID o una regla del firewall.
+- Con peticiones al máximo de tamaño, los 5 $ podrían durar pocos días. Medir una conversación real y bajar el tope de 64 KB si sobra.
+- Con unas 13 IP (o una sola conexión IPv6 con varias redes /64) se puede agotar el cupo diario de todos. Si pasa, añadir Vercel BotID o una regla del firewall.
 
 ## Comprobado
 `e2e/agentes.spec.ts` con el modelo simulado. Falta un modelo real y medir el gasto por pregunta.

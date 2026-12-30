@@ -64,7 +64,10 @@ function refuse(status: number, message: string): Response {
 
 const OWN_KEY = "Puedes usar tu propia clave en los ajustes del modelo. / You can add your own key in the model settings.";
 const UNAVAILABLE = `El asistente de la web no está disponible. / The site assistant is not available. ${OWN_KEY}`;
+const TOO_LONG = "La conversación es demasiado larga: empieza una nueva. / The conversation is too long: start a new chat.";
 const BUSY = `El asistente ha llegado a su límite gratuito. / The assistant has reached its free limit. ${OWN_KEY}`;
+
+const tooBig = (text: string) => new TextEncoder().encode(text).length > MAX_BODY_BYTES;
 
 /** Una conexión IPv6 suele tener un /64 entero: se cuenta como un solo visitante. */
 function network(ip: string): string {
@@ -90,18 +93,19 @@ export async function handleChat(req: Request, { env, limit, ip = "unknown", fet
   if (!sameOrigin(req)) return refuse(403, "Origen no permitido. / Origin not allowed.");
   if (!env.LLM_API_KEY) return refuse(503, UNAVAILABLE);
 
-  const raw = await req.text();
-  if (new TextEncoder().encode(raw).length > MAX_BODY_BYTES) {
-    return refuse(413, "La conversación es demasiado larga: empieza una nueva. / Start a new chat.");
-  }
-  let json: unknown;
+  const model = env.LLM_MODEL || DEFAULT_MODEL;
+  // gpt-oss razona antes de responder y ese razonamiento gasta tokens de salida.
+  const effort = model.startsWith("openai/gpt-oss") ? { reasoning_effort: "low" } : {};
+  let body: string;
   try {
-    json = JSON.parse(raw);
+    const raw = await req.text();
+    if (tooBig(raw)) return refuse(413, TOO_LONG);
+    body = JSON.stringify({ ...bodySchema.parse(JSON.parse(raw)), model, ...effort, max_tokens: MAX_OUTPUT_TOKENS });
   } catch {
     return refuse(400, "Petición no válida. / Invalid request.");
   }
-  const parsed = bodySchema.safeParse(json);
-  if (!parsed.success) return refuse(400, "Petición no válida. / Invalid request.");
+  // Se paga lo que se envía, que puede ocupar más que lo recibido (1e20 se escribe entero).
+  if (tooBig(body)) return refuse(413, TOO_LONG);
 
   // Primero la IP: quien se pasa no consume el cupo diario de los demás.
   // El prefijo `day:` conserva el contador 24 h en la limpieza de rate-limit.ts.
@@ -118,14 +122,10 @@ export async function handleChat(req: Request, { env, limit, ip = "unknown", fet
     return refuse(503, UNAVAILABLE);
   }
 
-  const model = env.LLM_MODEL || DEFAULT_MODEL;
-  // gpt-oss razona antes de responder y ese razonamiento gasta tokens de salida.
-  const effort = model.startsWith("openai/gpt-oss") ? { reasoning_effort: "low" } : {};
-
   const upstream = await fetchFn(`${env.LLM_BASE_URL || DEFAULT_BASE_URL}/chat/completions`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${env.LLM_API_KEY}` },
-    body: JSON.stringify({ ...parsed.data, model, ...effort, max_tokens: MAX_OUTPUT_TOKENS }),
+    body,
     signal: AbortSignal.any([req.signal, AbortSignal.timeout(50_000)]),
   }).catch(() => null);
 
