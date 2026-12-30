@@ -155,6 +155,17 @@ describe("FOCOS-7: búsqueda de lugares", () => {
     expect(result.kind === "ambiguous" && result.candidates[0].countryCode).toBe("ES");
   });
 
+  it.each(["León", "Guadalajara", "Cuenca"])("«%s» pregunta y ofrece la de España", (query) => {
+    const result = resolvePlace(query);
+    if (result.kind !== "ambiguous") throw new Error(result.kind);
+    expect(result.candidates.map((c) => c.countryCode)).toContain("ES");
+  });
+
+  it.each([["Sevilla", "ES"], ["Madrid", "ES"], ["London", "GB"], ["Paris", "FR"], ["Perth", "AU"], ["Los Angeles", "US"]])(
+    "«%s» sigue sin preguntar",
+    (query, countryCode) => expect(resolvePlace(query)).toMatchObject({ kind: "found", place: { countryCode } }),
+  );
+
   it("la ciudad mucho mayor sale entre los candidatos", () => {
     const result = resolvePlace("Filadelfia");
     if (result.kind !== "ambiguous") throw new Error(result.kind);
