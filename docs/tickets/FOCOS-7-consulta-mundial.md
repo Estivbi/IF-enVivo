@@ -27,11 +27,12 @@ Hasta ahora, solo con el modelo simulado. Cuando esté `LLM_API_KEY`:
 1. «¿Hay algún incendio cerca de Valencia?»: pregunta cuál y no da incendios. Al contestar «la de Venezuela», responde sobre esa.
 2. «Springfield», y después «the one in Missouri»: pregunta y luego responde sobre esa, sin repetir la pregunta.
 3. «Is there a fire near Perth, Australia?»: responde en inglés y nombra el lugar con su país.
-4. «¿Hay fuego cerca?» sin lugar: pregunta por uno.
-5. «¿Hay fuego cerca de mi ubicación?» sin compartirla y después de compartirla.
-6. Un lugar inventado: dice que no lo conoce y no lo cambia por otro.
-7. Un lugar fuera de la UE: no da otro número de emergencias inventado.
-8. Medir el gasto por pregunta. El esquema de la acción ya no lleva la lista de capitales, así que debería bajar.
+4. «¿Hay incendios en Grecia?»: pide una ciudad.
+5. «¿Hay fuego cerca?» sin lugar: pregunta por uno.
+6. «¿Hay fuego cerca de mi ubicación?» sin compartirla y después de compartirla.
+7. Un lugar inventado: dice que no lo conoce y no lo cambia por otro.
+8. Un lugar fuera de la UE: no da otro número de emergencias inventado.
+9. Medir el gasto por pregunta. El esquema de la acción ya no lleva la lista de capitales, así que debería bajar.
 
 ## Qué se midió
 En producción, 29 dic 2026: 80.151 detecciones, 6.134 incendios en 97 países, 9 s, y la base pasó de 10 a 16 MB. Antes, con datos inventados:
@@ -48,14 +49,15 @@ Con 105.000 detecciones inventadas y repartidas al azar, agrupar tarda 0,3 s y l
 Se corrigió que los incendios de la frontera con Portugal salieran como portugueses, que un fallo de Nominatim dejara sin mostrar los de España, que un incendio que supera los 50 km quedara duplicado y que un corte a media escritura perdiera detecciones.
 
 ### Parte 2
-Los dos verificadores se pasaron con contexto limpio antes de la PR. Se corrigió que un nombre alternativo eligiera otra ciudad («Tortosa» daba Tartus, en Siria), que una consulta anterior del asistente tapara la de la persona, que la ubicación tardía pisara lo escrito y que unas coordenadas escritas a mano salieran del navegador. En la segunda pasada: «Gerona» daba Filipinas, «Paradise, CA» daba Canadá, y algunos candidatos volvían a ser ambiguos al elegirlos. Repetida la consulta con nombre, región y país para los 69.472 lugares, se resuelven todos salvo una decena.
+Los dos verificadores se pasaron con contexto limpio antes de la PR. Se corrigió que un nombre alternativo eligiera otra ciudad («Tortosa» daba Tartus, en Siria), que una consulta anterior del asistente tapara la de la persona, que la ubicación tardía pisara lo escrito y que unas coordenadas escritas a mano salieran del navegador. En la segunda pasada: «Gerona» daba Filipinas, «Paradise, CA» daba Canadá, y algunos candidatos volvían a ser ambiguos al elegirlos. Repetida la consulta con nombre, región y país para los 69.472 lugares, se resuelven todos salvo una decena. En la tercera: «Grecia» daba un pueblo de Nueva York; ahora pide una población.
 
 ## Deuda
 - Quien pida muchas zonas distintas a propósito aún puede gastar la salida de datos de Neon; solo lo frena el límite de 60 peticiones por minuto.
 - Los puntos guardados antes de partir un incendio extenso siguen en el trozo que conserva el identificador.
 - Un incendio puede seguir activo hasta 48 h: mientras FIRMS lo incluye en su ventana de dos días, no se cierra. Ya pasaba antes.
 - Fuera de España, junto a una frontera, el país puede ser el del pueblo vecino.
-- Una región escrita en un idioma distinto del de GeoNames («Toledo, Castilla-La Mancha») no se reconoce y salen candidatos; si además lleva el país, se resuelve.
+- Una región extranjera poco poblada puede dar una ciudad de otro sitio con ese nombre («Delaware» da la de Ohio); la respuesta siempre dice qué lugar ha usado.
+- Las regiones se reconocen en inglés (GeoNames) y, las de España, también en español. En otro idioma salen candidatos; si además lleva el país, se resuelve.
 - Con la regla de la décima parte, «León», «Guadalajara» y «Cuenca» van a México y Ecuador sin preguntar. Lo decide Carol.
 - Las coordenadas escritas en el chat sí llegan al proveedor del modelo; el aviso legal pide no escribir datos personales.
 - Si Neon falla al contar peticiones, `/api/places` y `/api/fires` responden 500 y el error puede dejar la IP en los registros del servidor. Ya pasaba antes; conviene un ticket.

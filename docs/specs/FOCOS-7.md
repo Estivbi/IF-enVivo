@@ -55,12 +55,12 @@ Fuentes: [FIRMS](https://firms.modaps.eosdis.nasa.gov/api/area/csv), [límite de
 ### `GET /api/places?q=`
 - `q` de 2 a 80 caracteres. Hasta 8 resultados `{ id, name, region, countryCode, coords }`, por coincidencia y población. Sin distinguir tildes ni mayúsculas, y con nombres en varios idiomas («Londres», «London»).
 - Mismo rate limit que `/api/fires`. No se guarda lo que se busca. Sin `lang`: GeoNames no dice en qué idioma está cada nombre; el del país lo traduce el navegador con `countryCode`.
-- Con `&resolve=1` (parte 2) decide un único lugar para un nombre o un `id`: `{ kind: "found", place }`, `{ kind: "ambiguous", candidates }` o `{ kind: "unknown" }`. Lo usa `check_fires`, que corre en el navegador.
+- Con `&resolve=1` (parte 2) decide un único lugar para un nombre o un `id`: `{ kind: "found", place }`, `{ kind: "ambiguous", candidates }`, `{ kind: "area" }` si es un país o una región entera, o `{ kind: "unknown" }`. Lo usa `check_fires`, que corre en el navegador.
 
 ### `check_fires({ place, includePast? })`
 - `place` es texto: un nombre («Valencia, Venezuela»), un `id` de `/api/places` o `mi-ubicacion`. No depende del DOM, así que sirve por el puente.
 - `mi-ubicacion` sigue siendo un valor reservado, para poder rechazarlo desde fuera.
-- Nombre ambiguo: `ok: false`, `code: "ambiguous"` y hasta 5 `candidates` (`id`, `name`, `region`, `countryCode`). Desconocido: `code: "place"`.
+- Nombre ambiguo: `ok: false`, `code: "ambiguous"` y hasta 5 `candidates` (`id`, `name`, `region`, `countryCode`). Desconocido: `code: "place"`. País o región sin una ciudad que se llame igual («Grecia»): `code: "area"`, y se pide una población.
 - Ambiguo es que haya otro lugar con el mismo nombre y al menos una décima parte de la población del mayor. Así «Paris» es Francia y «Valencia» pregunta. Un nombre alternativo de GeoNames solo cuenta si se parece al principal o si esa ciudad es más de diez veces mayor: «Zaragoza» no pregunta por Tijuana, y «Gerona» sí pregunta por Girona.
 - Las siglas de los estados de EE. UU. valen como región. Si también son un país («CA») y hay un lugar en cada uno, pregunta.
 - Si el nombre existe pero no en la región o el país indicados, también da candidatos.
