@@ -87,6 +87,12 @@ describe("FOCOS-6: país", () => {
     expect(["AU", "US", "GB", null].map(emergencyNumber)).toEqual([null, null, null, null]);
   });
 
+  it("también en los territorios de la UE con código propio donde está comprobado", () => {
+    expect(["AX", "GF", "GP", "RE", "YT"].map(emergencyNumber)).toEqual(Array(5).fill("112"));
+    // Saint-Martin anuncia el 18 y el 911; de Martinica no hay fuente que lo confirme.
+    expect(["MF", "MQ"].map(emergencyNumber)).toEqual([null, null]);
+  });
+
   it("encuadra España sin Canarias y no conoce un código inventado", () => {
     const { west, south, east, north } = countryBounds("ES")!;
     expect(west).toBeGreaterThan(-11);

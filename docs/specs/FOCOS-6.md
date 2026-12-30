@@ -80,7 +80,7 @@ Reglas que se añaden a `DESIGN.md`:
 - **Llamas en el mapa:** imagen animada dibujada dentro de MapLibre (`StyleImageInterface`), no un elemento HTML por incendio, para aguantar los 1.000 de FOCOS-7.
 - **Lugares (FOCOS-7):** las sugerencias salen de `/api/places`. Al elegir una se pide `near` con un decimal como máximo, y la distancia exacta se calcula en el navegador.
 - **País de la posición:** con `near`, `/api/fires` añade `meta.countryCode`, el país del punto ya redondeado (contorno de España y, fuera, la población más cercana). El aviso de emergencias sale de ahí, no del país de la conexión ni del encuadre del mapa. Si no llega, se cita el número local.
-- **IP del límite de peticiones:** cada ingesta borra las que llevan más de una hora sin usarse. La ingesta corre cada 3-8 h, así que ninguna debería durar más de 24 h. El aviso legal lo dice (plazo propuesto, por validar).
+- **IP del límite de peticiones:** cada ingesta borra las que llevan más de una hora sin usarse. La ingesta corre cada 3-8 h, así que lo normal es que ninguna pase de 24 h desde su último uso. El aviso legal lo dice así (plazo propuesto, por validar).
 - **Sin nombre:** unos 680 incendios no tienen `name`; se muestran como «Unnamed place» con su país.
 - **Lugar ambiguo:** si `check_fires` devuelve `ambiguous`, el panel muestra los candidatos para elegir. Si lo resuelve solo, muestra el lugar con su región y país (`resolvedPlace`).
 - **Atribución:** «Sobre» y el pie del mapa citan GeoNames (CC BY 4.0).
@@ -100,7 +100,7 @@ Reglas que se añaden a `DESIGN.md`:
 7. Dado un 429 o 503 del proxy, o un fallo del motor, entonces el panel lo explica y elegir un lugar sigue funcionando.
 8. Dado «Perth», escrito en el buscador, entonces las sugerencias distinguen los de Australia, Escocia y Canadá por región y país. Dado un nombre que `check_fires` considera ambiguo, entonces el panel ofrece los candidatos.
 9. Dada la primera visita, entonces aparece el recorrido; al saltarlo no vuelve a salir, y se puede reabrir.
-10. Dado un lugar de la UE, incluidas las islas, o una ubicación en él, entonces el aviso cita el 112; fuera de la UE, el número de emergencias local.
+10. Dado un lugar de la UE, incluidas las islas, o una ubicación en él, entonces el aviso cita el 112; fuera de la UE, el número de emergencias local. En los territorios con código propio, el 112 solo se cita donde una fuente lo confirma: Åland, Guadalupe, Guayana, Mayotte y Reunión. San Martín anuncia el 18 y el 911, y de Martinica no hay fuente: ahí sale el número local. Con «Usar mi ubicación», el número espera a saber el país.
 11. Dado un navegador que no está en español, o `?lang=en`, entonces no queda ningún texto en español en `/`, `/agentes`, «Sobre» y el aviso legal, salvo nombres de lugares, y `lang` del documento es `en`.
 12. Dado un navegador en español, entonces no queda ningún texto en inglés del runtime.
 13. Dado `/agentes`, entonces se ve el mapa y las direcciones públicas de la red siguen respondiendo.

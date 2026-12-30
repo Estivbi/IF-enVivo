@@ -36,11 +36,15 @@ type Options = {
   /** País que da la API para el punto por el que se pregunta. */
   placeCountry?: string;
   fires?: unknown[];
+  /** La API solo devuelve los incendios de la zona pedida. */
+  byArea?: boolean;
+  /** Se espera a esta promesa antes de responder por un punto. */
+  nearGate?: Promise<void>;
   points?: unknown[];
 };
 
 /** Abre la portada con la API simulada y devuelve las direcciones pedidas. */
-async function open(page: Page, { country, empty, truncated, failFires, failNear, tour, placeCountry, fires, points = [] }: Options = {}, path = "/") {
+async function open(page: Page, { country, empty, truncated, failFires, failNear, tour, placeCountry, fires, byArea, nearGate, points = [] }: Options = {}, path = "/") {
   const requests: string[] = [];
   await page.route(/cartocdn|arcgisonline|earthdata|eumetsat/, (route) => route.fulfill({ contentType: "image/png", body: PNG }));
   await page.route("**/positron-gl-style/style.json", (route) => route.fulfill({ json: { version: 8, sources: {}, layers: [] } }));
@@ -62,7 +66,12 @@ async function open(page: Page, { country, empty, truncated, failFires, failNear
     if (url.pathname.endsWith("/points")) return route.fulfill({ json: { type: "FeatureCollection", features: points } });
     if (failNear && url.searchParams.has("near")) return route.fulfill({ status: 503, json: {} });
     if (failFires) return route.fulfill({ status: 503, json: {} });
-    const features = empty ? [] : url.searchParams.has("near") ? [NORTHAM, SIN_NOMBRE] : fires ?? [CHELVA, SIN_NOMBRE, NORTHAM];
+    if (url.searchParams.has("near")) await nearGate;
+    let features = empty ? [] : url.searchParams.has("near") ? [NORTHAM, SIN_NOMBRE] : fires ?? [CHELVA, SIN_NOMBRE, NORTHAM];
+    const area = url.searchParams.get("bbox")?.split(",").map(Number);
+    if (byArea && area) {
+      features = (features as (typeof CHELVA)[]).filter(({ geometry: { coordinates: [lon, lat] } }) => lon >= area[0] && lat >= area[1] && lon <= area[2] && lat <= area[3]);
+    }
     return route.fulfill({
       json: {
         type: "FeatureCollection",
@@ -145,9 +154,14 @@ test.describe("FOCOS-6: mapa", () => {
   });
 
   test("al mover el mapa a otra zona se piden y se listan sus incendios", async ({ page }) => {
-    const requests = await open(page, { country: "ES" });
+    const oeste = fire("55555555-5555-4555-8555-555555555555", "Oeste", "PT", -8.5, 39.65, 5, 20);
+    const este = fire("66666666-6666-4666-8666-666666666666", "Este", "IT", 14, 40, 5, 20);
+    const requests = await open(page, { country: "ES", fires: [oeste, este], byArea: true });
     await expect.poll(() => lastView(requests)[0]).toBeGreaterThan(-25);
     const before = lastView(requests);
+    const row = (name: string) => page.getByRole("button", { name: new RegExp(name) });
+    await expect(row("Oeste")).toBeVisible();
+    await expect(row("Este")).toBeHidden();
     const { x, y, width, height } = await mapBox(page);
     const [cx, cy] = [x + width / 2, y + height / 2];
     await page.mouse.move(cx + 300, cy);
@@ -156,6 +170,35 @@ test.describe("FOCOS-6: mapa", () => {
     await page.mouse.up();
     await expect(page.getByText("Showing the map area")).toBeVisible();
     await expect.poll(() => lastView(requests)[0]).toBeGreaterThan(before[0] + 5);
+    await expect(row("Este")).toBeVisible();
+    await expect(row("Oeste")).toBeHidden();
+  });
+
+  test("al pulsar una llama, su ficha se queda hasta pulsar fuera", async ({ page }) => {
+    await open(page, { country: "ES", fires: [CENTRO] });
+    await expectFlameInCentre(page);
+    const { x, y, width, height } = await mapBox(page);
+    await page.mouse.click(x + width / 2, y + height / 2 - 12);
+    await page.waitForTimeout(300);
+    await page.mouse.move(x + 60, y + 300);
+    await page.waitForTimeout(300);
+    await expect(page.locator(".fire-popup")).toContainText("Centro");
+    await page.mouse.click(x + 60, y + 300);
+    await expect(page.locator(".fire-popup")).toBeHidden();
+  });
+
+  test("con la ubicación, el número de emergencias espera a saber el país", async ({ page, context }) => {
+    await context.grantPermissions(["geolocation"]);
+    await context.setGeolocation({ longitude: -15.4, latitude: 28.1 });
+    let release = () => {};
+    const nearGate = new Promise<void>((resolve) => (release = resolve));
+    await open(page, { country: "ES", placeCountry: "ES", nearGate });
+    await page.getByRole("button", { name: "Use my location" }).click();
+    const panel = page.getByRole("region", { name: "Answer" });
+    await expect(panel).toBeVisible();
+    await expect(panel).not.toContainText(/emergency/i);
+    release();
+    await expect(panel).toContainText("112");
   });
 
   test("al elegir un incendio, sus detecciones van del amarillo al rojo según la potencia", async ({ page }) => {
@@ -471,7 +514,7 @@ test.describe("FOCOS-6: idioma", () => {
 
   test("el aviso legal dice cuándo se borra la IP", async ({ page }) => {
     await open(page, {}, "/aviso-legal?lang=es");
-    await expect(page.getByText(/Dirección IP:.*24 horas/)).toBeVisible();
+    await expect(page.getByText(/Dirección IP:.*normalmente en menos de 24 horas/)).toBeVisible();
   });
 
   test("en español, y la elección se recuerda", async ({ page }) => {
