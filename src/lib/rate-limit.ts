@@ -1,8 +1,10 @@
-import { sql } from "drizzle-orm";
+import { lt, sql } from "drizzle-orm";
 import { db } from "@/db/client";
+import { rateLimitBuckets } from "@/db/schema";
 
 const WINDOW_MS = 60_000;
 const MAX_REQUESTS_PER_WINDOW = 60;
+const KEEP_IPS_MS = 60 * 60_000;
 
 export type RateLimitResult = { allowed: boolean; count: number };
 
@@ -37,6 +39,14 @@ export async function checkRateLimit(
 
   const count = Number(result.rows[0]?.count ?? 0);
   return { allowed: count <= max, count };
+}
+
+/**
+ * Borra las IP que ya no hacen falta. La ingesta la llama cada 3-8 h: con una
+ * hora de margen, ninguna pasa de las 24 h que indica el aviso legal.
+ */
+export async function deleteOldIps(): Promise<void> {
+  await db.delete(rateLimitBuckets).where(lt(rateLimitBuckets.windowStart, new Date(Date.now() - KEEP_IPS_MS)));
 }
 
 export function clientIp(req: Request): string {

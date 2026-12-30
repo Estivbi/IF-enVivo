@@ -4,8 +4,8 @@ Detección automática de incendios a partir de datos satelitales (NASA FIRMS/VI
 mostrados en un mapa en tiempo casi real. Genérico: sin listas de incendios
 mantenidas a mano — todo sale de un pipeline de clustering espacio-temporal.
 
-Pipeline de detección + API + frontend — genérico para cualquier incendio en
-España, sin listas mantenidas a mano.
+Pipeline de detección + API + frontend — genérico para cualquier incendio del
+mundo, sin listas mantenidas a mano.
 
 ## Stack
 
@@ -33,8 +33,8 @@ npm run dev
 `GET /api/cron/ingest` (protegido con `CRON_SECRET` vía `Authorization: Bearer`)
 hace fetch de FIRMS, filtra confianza baja, agrupa con DBSCAN
 (`src/lib/clustering.ts`), matchea contra `fire_events` existentes
-(`src/lib/matching.ts`), geocodifica de forma perezosa
-(`src/lib/geocode.ts`) y cierra eventos inactivos tras 24h sin puntos nuevos.
+(`src/lib/matching.ts`), nombra los nuevos (Nominatim en España,
+`src/lib/places.ts` en el resto) y cierra eventos inactivos tras 24h sin puntos nuevos.
 El disparo cada 20 min corre por [GitHub Actions](./.github/workflows/cron-ingest.yml)
 en vez de Vercel Cron Jobs — el plan Hobby (gratis) de Vercel solo permite
 crons diarios, ver [ADR-0001](./docs/adr/0001-cron-scheduling.md). Requiere
@@ -53,16 +53,19 @@ curl -X POST http://localhost:3000/api/cron/ingest \
 
 ## API pública
 
-- `GET /api/fires` — GeoJSON de `fire_events` (`?status=active|all`)
+- `GET /api/fires` — GeoJSON de los incendios de España (`?status=active|all`)
+  - `?bbox=oeste,sur,este,norte` — los de cualquier zona del mundo (hasta 1.000, primero los de mayor potencia)
+  - `?near=lon,lat` — los 50 más cercanos; un decimal como máximo, para que nadie envíe una posición exacta
+- `GET /api/places?q=` — lugares del mundo por nombre, con datos de [GeoNames](https://www.geonames.org) (CC BY 4.0)
 - `GET /api/fires/:id/points` — puntos crudos de un incendio concreto
 
-Ambos permiten CORS desde cualquier origen. `/api/fires` incluye además
+Los incendios permiten CORS desde cualquier origen. `/api/fires` incluye además
 `meta.generatedAt` y `meta.latestDetectionAt` (última detección guardada).
 Esta última no indica si la ingesta está funcionando.
 
-Ambos llevan rate limiting (60 req/min por IP) respaldado en la propia tabla
+Todos llevan rate limiting (60 req/min por IP) respaldado en la propia tabla
 `rate_limit_buckets` de Neon — sin servicio externo, gratis (`src/lib/rate-limit.ts`).
-La caché (`Cache-Control: s-maxage=60`) cubre el tráfico normal; el rate
+La caché (`Cache-Control: s-maxage=300`) cubre el tráfico normal; el rate
 limit cubre a quien varía el query string para saltarse esa caché.
 
 ## Notas de honestidad de datos

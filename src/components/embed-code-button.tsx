@@ -1,8 +1,9 @@
 "use client";
 
 import { useId, useState } from "react";
+import type { Messages } from "@/lib/i18n";
 
-export function EmbedCodeButton({ fireId, label }: { fireId?: string; label: string }) {
+export function EmbedCodeButton({ t, fireId, label }: { t: Messages["embed"]; fireId?: string; label: string }) {
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const panelId = useId();
@@ -10,7 +11,7 @@ export function EmbedCodeButton({ fireId, label }: { fireId?: string; label: str
   function snippet() {
     const origin = typeof window !== "undefined" ? window.location.origin : "";
     const src = fireId ? `${origin}/embed?id=${fireId}` : `${origin}/embed`;
-    return `<iframe src="${src}" width="600" height="450" style="border:0" loading="lazy" title="Mapa de incendios FOCOS"></iframe>`;
+    return `<iframe src="${src}" width="600" height="450" style="border:0" loading="lazy" title="${t.frameTitle}"></iframe>`;
   }
 
   async function copy() {
@@ -28,36 +29,32 @@ export function EmbedCodeButton({ fireId, label }: { fireId?: string; label: str
     <div>
       <button
         type="button"
-        onClick={(e) => {
-          e.stopPropagation();
-          setOpen((v) => !v);
-        }}
+        onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         aria-controls={panelId}
-        className="text-xs text-orange-300 hover:text-orange-200 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-500"
+        className="link min-h-11 text-left text-[13px]"
       >
         {label}
       </button>
       {open && (
         <div
           id={panelId}
-          onClick={(e) => e.stopPropagation()}
-          className="mt-1.5 rounded border border-gray-600 bg-gray-950 p-2"
+          className="mt-1 rounded border border-line bg-white p-2"
         >
           <textarea
             readOnly
             value={snippet()}
             onFocus={(e) => e.currentTarget.select()}
-            rows={2}
-            aria-label="Código HTML para insertar el mapa"
-            className="w-full resize-none rounded border border-gray-700 bg-gray-900 p-1.5 font-mono text-[11px] text-gray-300"
+            rows={3}
+            aria-label={t.code}
+            className="w-full resize-none rounded border border-field p-1.5 font-mono text-xs text-ink"
           />
           <button
             type="button"
             onClick={copy}
-            className="mt-1.5 rounded bg-orange-600 px-2 py-1 text-xs font-medium text-white transition hover:bg-orange-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-300"
+            className="btn btn-main mt-1.5"
           >
-            {copied ? "¡Copiado!" : "Copiar código"}
+            {copied ? t.copied : t.copy}
           </button>
         </div>
       )}

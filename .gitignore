@@ -44,3 +44,7 @@ next-env.d.ts
 # Internal project docs — kept locally, not published (repo is public)
 /CLAUDE.md
 /PROMPT_INICIAL.md
+
+# playwright
+/test-results/
+/playwright-report/
