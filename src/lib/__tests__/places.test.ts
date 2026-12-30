@@ -70,6 +70,10 @@ describe("FOCOS-7: búsqueda de lugares", () => {
     ["Toledo, Castilla-La Mancha, España", "ES"],
     ["Córdoba, Andalucía, España", "ES"],
     ["Lexington, Kentucky", "US"],
+    ["Sevilla, Andalucía", "ES"],
+    ["Perth Australia", "AU"],
+    ["Valencia (Venezuela)", "VE"],
+    ["San José Costa Rica", "CR"],
   ])("«%s» usa el país o la región para decidir", (query, countryCode) => {
     expect(resolvePlace(query)).toMatchObject({ kind: "found", place: { countryCode } });
   });
@@ -78,7 +82,7 @@ describe("FOCOS-7: búsqueda de lugares", () => {
     expect(resolvePlace("Madr").kind).toBe("unknown");
   });
 
-  it.each([["Madrid, Japón", "ES"], ["Sevilla, Andalucía", "ES"]])(
+  it.each([["Madrid, Japón", "ES"], ["Sevilla, Andaluzia", "ES"]])(
     "«%s»: si la región o el país no encaja, da candidatos en vez de elegir",
     (query, countryCode) => {
       const result = resolvePlace(query);
@@ -110,10 +114,28 @@ describe("FOCOS-7: búsqueda de lugares", () => {
     ["Lérida", ["CO", "ES"]],
     ["Paradise, CA", ["CA", "US"]],
     ["Salem, IN", ["IN", "US"]],
+    ["Berga", ["ES", "NO"]],
+    ["Monterey", ["MX", "US"]],
   ])("«%s» puede ser de dos países: pregunta", (query, countries) => {
     const result = resolvePlace(query);
     if (result.kind !== "ambiguous") throw new Error(result.kind);
     expect(result.candidates.map((c) => c.countryCode)).toEqual(expect.arrayContaining(countries));
+  });
+
+  it.each(["Canadá", "Grecia", "Greece", "Australia", "Chile", "Ucrania", "India", "Marruecos", "Portugal", "UK", "Andalucía", "Asturias", "Arizona", "Cataluña", "La Gomera"])(
+    "«%s» es un país o una región: pide una población en vez de elegir un pueblo de otro sitio",
+    (query) => expect(resolvePlace(query)).toEqual({ kind: "area" }),
+  );
+
+  it.each([["México", "MX"], ["Panamá", "PA"], ["Singapur", "SG"], ["Túnez", "TN"], ["Luxemburgo", "LU"], ["Washington", "US"], ["Murcia", "ES"], ["Madrid", "ES"], ["Buenos Aires", "AR"], ["Kuwait", "KW"], ["New York", "US"], ["Quebec", "CA"]])(
+    "«%s» también es una ciudad de ese país o región",
+    (query, countryCode) => expect(resolvePlace(query)).toMatchObject({ kind: "found", place: { countryCode } }),
+  );
+
+  it("la ciudad mucho mayor sale entre los candidatos", () => {
+    const result = resolvePlace("Filadelfia");
+    if (result.kind !== "ambiguous") throw new Error(result.kind);
+    expect(result.candidates.map((c) => c.name)).toContain("Philadelphia");
   });
 
   // El asistente repite la consulta con el nombre, la región y el país del candidato elegido.
@@ -122,10 +144,10 @@ describe("FOCOS-7: búsqueda de lugares", () => {
     const plain = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "");
     const stuck = (rows as unknown as [number, string, string, string][])
       .filter((_, i) => i % 40 === 0)
-      .map(([, name, region, code]) => ({ query: [name, region, country.of(code)].filter(Boolean).join(", "), name, code }))
-      .filter(({ query, name, code }) => {
+      .map(([, name, region, code]) => ({ query: [name, region, country.of(code)].filter(Boolean).join(", "), name, region, code }))
+      .filter(({ query, name, region, code }) => {
         const result = resolvePlace(query);
-        return result.kind !== "found" || plain(result.place.name) !== plain(name) || result.place.countryCode !== code;
+        return result.kind !== "found" || plain(result.place.name) !== plain(name) || result.place.region !== region || result.place.countryCode !== code;
       });
     expect(stuck).toEqual([]);
   }, 30_000);

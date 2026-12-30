@@ -120,7 +120,13 @@ describe("FOCOS-7: check_fires en cualquier lugar", () => {
     expect(urls).toHaveLength(1);
   });
 
-  it.each([undefined, "", " a ", "a".repeat(81), "mi-ubicacion", "40.41678,-3.70379", "40.4N 3.7W", "40°25' N", "40, -3", "40º N", "40º25'12\" N 3º42'13\" W", "40 25 12 N 3 42 13 W", "lat 40 41678 lon 3 70379", "404167800370379", "8CGRCP8W+XX"])("con el lugar «%s» no pide nada", async (place) => {
+  it("con un país o una región pide una población y no consulta incendios", async () => {
+    const { fetchFn, urls } = api({ places: async () => json({ kind: "area" }) });
+    expect(await checkFires({ place: "Grecia", fetchFn, now: NOW })).toMatchObject({ ok: false, code: "area" });
+    expect(urls).toHaveLength(1);
+  });
+
+  it.each([undefined, "", " a ", "a".repeat(81), "mi-ubicacion", "40.41678,-3.70379", "40.4N 3.7W", "40°25' N", "40, -3", "40º N", "40º25'12\" N 3º42'13\" W", "40 25 12 N 3 42 13 W", "lat 40 41678 lon 3 70379", "404167800370379", "8CGRCP8W+XX", "C7XQ+XF Madrid", "https://maps.app.goo.gl/x", "⁴⁰·⁴¹⁶⁸"])("con el lugar «%s» no pide nada", async (place) => {
     const { fetchFn, urls } = api();
     expect(await checkFires({ place, fetchFn, now: NOW })).toMatchObject({ ok: false, code: "place" });
     expect(urls).toEqual([]);
@@ -226,6 +232,7 @@ describe("FOCOS-2: manifiesto y red", () => {
     expect(text).toMatch(/local emergency number/i);
     const [guia, analista] = network.tools;
     expect(guia.instructions).toMatch(/several places.*ask which one/i);
+    expect(guia.instructions).toMatch(/country or a region is not a place/i);
     expect(guia.instructions).toMatch(/name, region and country/);
     expect(analista.instructions).toMatch(/candidates/);
   });
