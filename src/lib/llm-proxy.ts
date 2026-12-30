@@ -67,10 +67,11 @@ export async function handleChat(req: Request, { env, limit, ip = "unknown", fet
   if (!parsed.success) return refuse(400, "Petición no válida. / Invalid request.");
 
   // Primero la IP: quien se pasa no consume el cupo diario de los demás.
+  // El prefijo `day:` conserva el contador 24 h en la limpieza de rate-limit.ts.
   const busy = `El asistente ha llegado a su límite gratuito. ${OWN_KEY}`;
   if (!(await limit(`llm:ip:${ip}`, PER_IP_PER_MINUTE, 60_000)).allowed) return refuse(429, busy);
-  if (!(await limit(`llm:ipday:${ip}`, PER_IP_PER_DAY, 86_400_000)).allowed) return refuse(429, busy);
-  if (!(await limit("llm:total", TOTAL_PER_DAY, 86_400_000)).allowed) return refuse(429, busy);
+  if (!(await limit(`day:llm:${ip}`, PER_IP_PER_DAY, 86_400_000)).allowed) return refuse(429, busy);
+  if (!(await limit("day:llm:total", TOTAL_PER_DAY, 86_400_000)).allowed) return refuse(429, busy);
 
   const model = env.LLM_MODEL || DEFAULT_MODEL;
   // gpt-oss razona antes de responder y ese razonamiento gasta tokens de salida.

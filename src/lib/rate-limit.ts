@@ -1,10 +1,11 @@
-import { lt, sql } from "drizzle-orm";
+import { and, lt, notLike, or, sql } from "drizzle-orm";
 import { db } from "@/db/client";
 import { rateLimitBuckets } from "@/db/schema";
 
 const WINDOW_MS = 60_000;
 const MAX_REQUESTS_PER_WINDOW = 60;
 const KEEP_IPS_MS = 60 * 60_000;
+const KEEP_DAILY_MS = 24 * 60 * 60_000;
 
 export type RateLimitResult = { allowed: boolean; count: number };
 
@@ -43,10 +44,15 @@ export async function checkRateLimit(
 
 /**
  * Borra las IP que ya no hacen falta. La ingesta la llama cada 3-8 h: con una
- * hora de margen, ninguna pasa de las 24 h que indica el aviso legal.
+ * hora de margen, ninguna pasa de las 24 h que indica el aviso legal. Los
+ * contadores diarios (`day:`) se quedan 24 h, porque borrarlos antes pondría a
+ * cero el límite: esas IP duran menos de las 48 h del aviso legal.
  */
 export async function deleteOldIps(): Promise<void> {
-  await db.delete(rateLimitBuckets).where(lt(rateLimitBuckets.windowStart, new Date(Date.now() - KEEP_IPS_MS)));
+  const startedBefore = (ms: number) => lt(rateLimitBuckets.windowStart, new Date(Date.now() - ms));
+  await db
+    .delete(rateLimitBuckets)
+    .where(or(startedBefore(KEEP_DAILY_MS), and(startedBefore(KEEP_IPS_MS), notLike(rateLimitBuckets.key, "day:%"))));
 }
 
 export function clientIp(req: Request): string {

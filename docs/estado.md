@@ -8,7 +8,7 @@
 Web agéntica en `public/agentes/` (rama `focos-2/web-agentica`), pendiente de aprobar la spec. Siguiente: FOCOS-3, ayuntamiento de prueba en otro origen.
 
 ## En revisión: FOCOS-5
-Asistente sin clave y `/agentes` dentro del diseño de FOCOS. Falta comprar saldo de Vercel AI Gateway y guardar `LLM_API_KEY` en Vercel (ADR 0009). Siguiente: FOCOS-3.
+Asistente sin clave en `/agentes`, todavía con el diseño oscuro anterior y sin enlace desde el mapa (lo integra la parte 2 de FOCOS-6). Falta comprar saldo de Vercel AI Gateway y guardar `LLM_API_KEY` en Vercel (ADR 0009). Siguiente: FOCOS-3.
 
 ## FOCOS-7
 Consulta mundial. Los datos y la API están en producción; faltan `check_fires` y la red de agentes, que esperan a FOCOS-5.

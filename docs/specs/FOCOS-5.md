@@ -5,7 +5,7 @@
 ## Alcance
 - `POST /api/llm/v1/chat/completions`: proxy al proveedor con la clave de la web (`LLM_API_KEY`, `LLM_BASE_URL`, `LLM_MODEL`; por defecto Vercel AI Gateway, `openai/gpt-oss-120b`; ver ADR 0009).
 - Manifiesto con `publisher_funded: true`. La clave propia sigue siendo opcional.
-- `/agentes` como página de Next con el diseño de FOCOS y enlace desde el mapa.
+- `/agentes` como página de Next con el diseño de FOCOS (el enlace desde el mapa se quitó con el diseño de FOCOS-6, que integrará los agentes en el mapa).
 
 ## Fuera de alcance
 Municipio de prueba (FOCOS-3).
@@ -21,5 +21,7 @@ Entrada y salida en formato OpenAI. El servidor fija el modelo y `max_tokens`, y
 5. Dado que falta `LLM_API_KEY`, entonces 503 con aviso de usar la clave propia.
 6. Dado un error del proveedor, entonces no se muestra su respuesta al visitante.
 7. Dado el manifiesto, entonces `publisher_funded` es `true` y `base_url` es `/api/llm/v1`.
+
+8. Dada una ingesta, que borra las IP con más de una hora, entonces los contadores diarios del asistente se conservan 24 h y después se borran. El aviso legal da 48 h de plazo normal y dice a quién se envían los mensajes.
 
 Límites: 20 por minuto y 40 al día por IP; 500 al día en total.
