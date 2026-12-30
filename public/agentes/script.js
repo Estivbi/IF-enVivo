@@ -120,6 +120,7 @@ class Page {
         this.show(this.text.located);
       },
       () => isLatest() && this.show(this.text.denied),
+      { timeout: 20_000 },
     );
   }
 

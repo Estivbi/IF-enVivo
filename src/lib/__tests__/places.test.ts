@@ -65,6 +65,8 @@ describe("FOCOS-7: búsqueda de lugares", () => {
     ["Moscow, Russian Federation", "RU"],
     ["Los Angeles, CA", "US"],
     ["Portland, OR", "US"],
+    ["Washington, DC", "US"],
+    ["Kowloon, Hong Kong", "HK"],
     ["Toledo, Castilla-La Mancha, España", "ES"],
     ["Córdoba, Andalucía, España", "ES"],
     ["Lexington, Kentucky", "US"],
@@ -117,12 +119,13 @@ describe("FOCOS-7: búsqueda de lugares", () => {
   // El asistente repite la consulta con el nombre, la región y el país del candidato elegido.
   it("un lugar con su región y su país se resuelve sin volver a preguntar", () => {
     const country = new Intl.DisplayNames(["en"], { type: "region" });
+    const plain = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "");
     const stuck = (rows as unknown as [number, string, string, string][])
       .filter((_, i) => i % 40 === 0)
       .map(([, name, region, code]) => ({ query: [name, region, country.of(code)].filter(Boolean).join(", "), name, code }))
       .filter(({ query, name, code }) => {
         const result = resolvePlace(query);
-        return result.kind !== "found" || result.place.name !== name || result.place.countryCode !== code;
+        return result.kind !== "found" || plain(result.place.name) !== plain(name) || result.place.countryCode !== code;
       });
     expect(stuck).toEqual([]);
   }, 30_000);

@@ -61,15 +61,29 @@ function data() {
 }
 
 // Formas habituales que no son ni el código ni el nombre oficial, ya normalizadas.
-const COUNTRY_ALIASES: Record<string, string> = {
-  uk: "GB", usa: "US", "u s a": "US", eeuu: "US", "ee uu": "US", "united states of america": "US",
-  turkey: "TR", "czech republic": "CZ", "republica checa": "CZ", uae: "AE", eau: "AE",
-  "ivory coast": "CI", korea: "KR", holland: "NL", holanda: "NL", burma: "MM", birmania: "MM",
-  "cape verde": "CV", macedonia: "MK", swaziland: "SZ",
+const COUNTRY_ALIASES: Record<string, string[]> = {
+  uk: ["GB"], usa: ["US"], "u s a": ["US"], eeuu: ["US"], "ee uu": ["US"], "united states of america": ["US"],
+  turkey: ["TR"], "czech republic": ["CZ"], "republica checa": ["CZ"], uae: ["AE"], eau: ["AE"],
+  "ivory coast": ["CI"], korea: ["KR"], holland: ["NL"], holanda: ["NL"], "cape verde": ["CV"],
+  macedonia: ["MK"], swaziland: ["SZ"], myanmar: ["MM"], burma: ["MM"], birmania: ["MM"],
+  "hong kong": ["HK"], macau: ["MO"], macao: ["MO"], palestine: ["PS"], palestina: ["PS"],
+  congo: ["CD", "CG"], "russian federation": ["RU"], "bosnia and herzegovina": ["BA"],
+  "trinidad and tobago": ["TT"], "antigua and barbuda": ["AG"],
+};
+const US_STATES: Record<string, string> = {
+  al: "alabama", ak: "alaska", az: "arizona", ar: "arkansas", ca: "california", co: "colorado", ct: "connecticut",
+  de: "delaware", dc: "district of columbia", fl: "florida", ga: "georgia", hi: "hawaii", id: "idaho", il: "illinois",
+  in: "indiana", ia: "iowa", ks: "kansas", ky: "kentucky", la: "louisiana", me: "maine", md: "maryland",
+  ma: "massachusetts", mi: "michigan", mn: "minnesota", ms: "mississippi", mo: "missouri", mt: "montana",
+  ne: "nebraska", nv: "nevada", nh: "new hampshire", nj: "new jersey", nm: "new mexico", ny: "new york",
+  nc: "north carolina", nd: "north dakota", oh: "ohio", ok: "oklahoma", or: "oregon", pa: "pennsylvania",
+  ri: "rhode island", sc: "south carolina", sd: "south dakota", tn: "tennessee", tx: "texas", ut: "utah",
+  vt: "vermont", va: "virginia", wa: "washington", wv: "west virginia", wi: "wisconsin", wy: "wyoming",
 };
 const MAX_AREAS = 3;
 const countryNames = ["es", "en"].map((lang) => new Intl.DisplayNames([lang], { type: "region" }));
 const areasByCountry = new Map<string, Set<string>>();
+const own = <T>(record: Record<string, T>, key: string): T | undefined => (Object.hasOwn(record, key) ? record[key] : undefined);
 
 function countryAreas(code: string): Set<string> {
   let areas = areasByCountry.get(code);
@@ -80,19 +94,36 @@ function countryAreas(code: string): Set<string> {
   return areas;
 }
 
-function inArea({ place }: Entry, area: string): boolean {
-  if (Object.hasOwn(COUNTRY_ALIASES, area) && COUNTRY_ALIASES[area] === place.countryCode) return true;
-  return countryAreas(place.countryCode).has(area) || normalize(place.region) === area;
+function inCountry({ place }: Entry, area: string): boolean {
+  return countryAreas(place.countryCode).has(area) || !!own(COUNTRY_ALIASES, area)?.includes(place.countryCode);
 }
 
-/** «Valencia, Venezuela» busca «valencia» y pide que la región o el país sea «venezuela». */
-function parse(query: string): { name: string; areas: string[] } {
-  const [name, ...rest] = query.split(",").map(normalize);
-  return { name, areas: [...new Set(rest.filter(Boolean))] };
+function inRegion({ place }: Entry, area: string): boolean {
+  const region = normalize(place.region);
+  return region === area || (place.countryCode === "US" && own(US_STATES, area) === region);
 }
+
+const inArea = (entry: Entry, area: string) => inCountry(entry, area) || inRegion(entry, area);
+
+let known: Set<string> | null = null;
+
+/** Si es un país o una región del listado. «Andalucía» no lo es: GeoNames dice «Andalusia». */
+function isKnownArea(area: string): boolean {
+  if (!known) {
+    known = new Set([...Object.keys(COUNTRY_ALIASES), ...Object.keys(US_STATES)]);
+    for (const { place } of data().entries) known.add(normalize(place.region));
+    for (const code of new Set(data().entries.map((entry) => entry.place.countryCode))) {
+      for (const name of countryAreas(code)) known.add(name);
+    }
+  }
+  return known.has(area);
+}
+
+const areasOf = (parts: string[]) => [...new Set(parts.filter(Boolean))];
 
 export function searchPlaces(query: string): Place[] {
-  const { name, areas } = parse(query);
+  const [name, ...rest] = query.split(",").map(normalize);
+  const areas = areasOf(rest);
   if (!name || areas.length > MAX_AREAS) return [];
   const exact: Entry[] = [];
   const partial: Entry[] = [];
@@ -108,47 +139,94 @@ export function findPlaceById(id: string): Place | null {
   return data().byId.get(id)?.place ?? null;
 }
 
+/** Letras que hay que cambiar para pasar de una palabra a otra (Levenshtein). */
+function editDistance(a: string, b: string): number {
+  let row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j++) {
+      next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    }
+    row = next;
+  }
+  return row[b.length];
+}
+
 /**
- * Lugares que comparten nombre de verdad. GeoNames mezcla traducciones («Londres»)
- * con nombres antiguos o parecidos: Tijuana figura también como «Zaragoza».
+ * Lugares que comparten nombre de verdad, por población. GeoNames mezcla traducciones
+ * («Londres») con nombres antiguos o parecidos: Tijuana figura también como «Zaragoza».
  */
 function sameName(name: string, matches: Entry[]): Entry[] {
   const inTitle = (entry: Entry) => ` ${entry.names[0]} `.includes(` ${name} `);
   const largest = (entries: Entry[]) => entries.filter((e) => e.population >= entries[0].population * AMBIGUOUS_RATIO);
 
-  const own = matches.filter(inTitle);
+  const titled = matches.filter(inTitle);
   const other = matches.filter((entry) => !inTitle(entry));
-  if (own.length === 0) return largest(other);
+  if (titled.length === 0) return largest(other);
 
-  const looksAlike = (entry: Entry) => entry.names[0].slice(0, 3) === name.slice(0, 3);
-  const muchLarger = (entry: Entry) => own[0].population < entry.population * AMBIGUOUS_RATIO;
+  const top = titled[0].population;
+  const muchLarger = (entry: Entry) => top < entry.population * AMBIGUOUS_RATIO;
+  const samePrefix = (entry: Entry) => entry.names[0].slice(0, 3) === name.slice(0, 3);
   // «Roma» es la de Italia aunque haya otra Roma pequeña.
-  const translated = other.filter((entry) => looksAlike(entry) && muchLarger(entry));
+  const translated = other.filter((entry) => samePrefix(entry) && muchLarger(entry));
   if (translated.length > 0) return largest(translated);
-  const rivals = other.filter((entry) => muchLarger(entry) || (looksAlike(entry) && entry.population >= own[0].population * AMBIGUOUS_RATIO));
-  return [...largest(own), ...rivals];
+  const rivals = other.filter(
+    (entry) =>
+      muchLarger(entry) ||
+      (samePrefix(entry) && entry.population >= top * AMBIGUOUS_RATIO) ||
+      // «Gerona» también es Girona, mayor que la Gerona de Filipinas.
+      (entry.population > top && editDistance(entry.names[0], name) <= 2),
+  );
+  return [...largest(titled), ...rivals];
+}
+
+/** Quita los que se leen igual: ni una persona ni el asistente podrían distinguirlos. */
+function distinct(entries: Entry[]): Place[] {
+  const byLabel = new Map<string, Place>();
+  for (const { place } of entries) {
+    const label = `${normalize(place.name)}|${place.region}|${place.countryCode}`;
+    if (!byLabel.has(label)) byLabel.set(label, place);
+  }
+  return [...byLabel.values()];
+}
+
+/** Lugares llamados `name` en esas zonas; `fits` es falso si ninguna zona encaja. */
+function candidatesIn(name: string, named: Entry[], areas: string[]): { fits: boolean; places: Place[] } {
+  // Una región que no se reconoce no estorba si el país sí encaja.
+  const recognized = areas.filter(isKnownArea);
+  const inside = named.filter((entry) => recognized.every((area) => inArea(entry, area)));
+  if (areas.length > 0 && (recognized.length === 0 || inside.length === 0)) {
+    return { fits: false, places: distinct(sameName(name, named)) };
+  }
+
+  // Con su región (o su país, si no tiene) basta el nombre exacto: «Lexington, Kentucky» no es Lexington-Fayette.
+  const located = (entry: Entry) => areas.some((area) => inRegion(entry, area) || (!entry.place.region && inCountry(entry, area)));
+  const exact = inside.filter((entry) => entry.names[0] === name && located(entry));
+  // «CA» es California y Canadá: se miran por separado y, si hay en los dos, se pregunta.
+  const isState = (entry: Entry) => areas.some((area) => own(US_STATES, area) && !inCountry(entry, area));
+  const groups = [inside.filter(isState), inside.filter((entry) => !isState(entry))].filter((g) => g.length > 0);
+  if (groups.length === 1 && exact.length > 0) return { fits: true, places: distinct(exact) };
+  return { fits: true, places: distinct(groups.flatMap((group) => sameName(name, group))) };
 }
 
 /** Un único lugar para un nombre o un id, o los candidatos si no está claro. */
 export function resolvePlace(query: string): Resolution {
   const byId = findPlaceById(query.trim());
   if (byId) return { kind: "found", place: byId };
-  const { name, areas } = parse(query);
-  if (!name || areas.length > MAX_AREAS) return { kind: "unknown" };
 
-  const named = data().entries.filter((entry) => entry.names.includes(name));
-  const inAreas = named.filter((entry) => areas.every((area) => inArea(entry, area)));
-  if (named.length === 0) return { kind: "unknown" };
-  // El nombre existe, pero no en esa región o país: se pregunta, no se elige.
-  const matches = sameName(name, inAreas.length > 0 ? inAreas : named).map((entry) => entry.place);
-  if (inAreas.length > 0 && matches.length === 1) return { kind: "found", place: matches[0] };
-
-  const labels = new Set<string>();
-  const candidates = matches.filter(({ name: title, region, countryCode }) => {
-    const label = `${title}|${region}|${countryCode}`;
-    return !labels.has(label) && labels.add(label);
-  });
-  return { kind: "ambiguous", candidates: candidates.slice(0, MAX_CANDIDATES) };
+  const parts = query.split(",").map(normalize);
+  // Algún nombre lleva coma («Mianzhu, Deyang, Sichuan»): se prueba primero sin ella.
+  for (let size = 1; size <= Math.min(parts.length, MAX_AREAS); size++) {
+    const name = parts.slice(0, size).join(" ").trim();
+    const areas = areasOf(parts.slice(size));
+    if (!name || areas.length > MAX_AREAS) continue;
+    const named = data().entries.filter((entry) => entry.names.includes(name));
+    if (named.length === 0) continue;
+    const { fits, places } = candidatesIn(name, named, areas);
+    if (fits && places.length === 1) return { kind: "found", place: places[0] };
+    return { kind: "ambiguous", candidates: places.slice(0, MAX_CANDIDATES) };
+  }
+  return { kind: "unknown" };
 }
 
 const NEAR_KM = 100;

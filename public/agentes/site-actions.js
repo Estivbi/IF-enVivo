@@ -23,13 +23,18 @@ export function registerActions(actions) {
       },
     },
     execute: async (args) => {
-      const show = state.onQuery?.();
+      let show;
+      // Un fallo al pintar no deja al asistente sin respuesta.
+      const paint = (step) => {
+        try {
+          step();
+        } catch (error) {
+          console.error("No se ha podido pintar la consulta", error);
+        }
+      };
+      paint(() => (show = state.onQuery?.()));
       const result = await checkFires({ ...args, location: state.location, coarse: true });
-      try {
-        show?.(result);
-      } catch (error) {
-        console.error("No se ha podido pintar el resultado", error);
-      }
+      paint(() => show?.(result));
       return result;
     },
   });
