@@ -48,13 +48,16 @@ Con 105.000 detecciones inventadas y repartidas al azar, agrupar tarda 0,3 s y l
 Se corrigió que los incendios de la frontera con Portugal salieran como portugueses, que un fallo de Nominatim dejara sin mostrar los de España, que un incendio que supera los 50 km quedara duplicado y que un corte a media escritura perdiera detecciones.
 
 ### Parte 2
-Los dos verificadores se pasaron con contexto limpio antes de la PR. Se corrigió que un nombre alternativo eligiera otra ciudad («Tortosa» daba Tartus, en Siria), que una consulta anterior del asistente tapara la de la persona, que la ubicación tardía pisara lo escrito y que unas coordenadas escritas a mano salieran del navegador.
+Los dos verificadores se pasaron con contexto limpio antes de la PR. Se corrigió que un nombre alternativo eligiera otra ciudad («Tortosa» daba Tartus, en Siria), que una consulta anterior del asistente tapara la de la persona, que la ubicación tardía pisara lo escrito y que unas coordenadas escritas a mano salieran del navegador. En la segunda pasada: «Gerona» daba Filipinas, «Paradise, CA» daba Canadá, y algunos candidatos volvían a ser ambiguos al elegirlos. Repetida la consulta con nombre, región y país para los 69.472 lugares, se resuelven todos salvo una decena.
 
 ## Deuda
 - Quien pida muchas zonas distintas a propósito aún puede gastar la salida de datos de Neon; solo lo frena el límite de 60 peticiones por minuto.
 - Los puntos guardados antes de partir un incendio extenso siguen en el trozo que conserva el identificador.
 - Un incendio puede seguir activo hasta 48 h: mientras FIRMS lo incluye en su ventana de dos días, no se cierra. Ya pasaba antes.
 - Fuera de España, junto a una frontera, el país puede ser el del pueblo vecino.
-- Una región escrita en un idioma distinto del de GeoNames («Toledo, Castilla-La Mancha») no se reconoce y salen candidatos; con el país («Toledo, España») se resuelve.
+- Una región escrita en un idioma distinto del de GeoNames («Toledo, Castilla-La Mancha») no se reconoce y salen candidatos; si además lleva el país, se resuelve.
+- Con la regla de la décima parte, «León», «Guadalajara» y «Cuenca» van a México y Ecuador sin preguntar. Lo decide Carol.
+- Las coordenadas escritas en el chat sí llegan al proveedor del modelo; el aviso legal pide no escribir datos personales.
+- Si Neon falla al contar peticiones, `/api/places` y `/api/fires` responden 500 y el error puede dejar la IP en los registros del servidor. Ya pasaba antes; conviene un ticket.
 - Los nombres de lugares pueden venir de OpenStreetMap y llegan al modelo como datos; la red solo tiene una acción, de lectura.
 - `build_network.mjs --check` no se ha ejecutado en la parte 2: el entorno no llega al repositorio de la skill. `focos.network.json` se generó con el lector HOCON del runtime y un test compara los dos archivos.
