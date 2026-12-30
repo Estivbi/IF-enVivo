@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import rows from "../../data/places.json";
 import { findPlaceById, nearestPlace, resolvePlace, searchPlaces } from "../places";
 
 describe("FOCOS-7: búsqueda de lugares", () => {
@@ -57,6 +58,16 @@ describe("FOCOS-7: búsqueda de lugares", () => {
     ["Abidjan, Ivory Coast", "CI"],
     ["Seoul, South Korea", "KR"],
     ["Nueva York, EE. UU.", "US"],
+    ["Yangon, Myanmar", "MM"],
+    ["Gaza, Palestine", "PS"],
+    ["Kinshasa, Congo", "CD"],
+    ["Sarajevo, Bosnia and Herzegovina", "BA"],
+    ["Moscow, Russian Federation", "RU"],
+    ["Los Angeles, CA", "US"],
+    ["Portland, OR", "US"],
+    ["Toledo, Castilla-La Mancha, España", "ES"],
+    ["Córdoba, Andalucía, España", "ES"],
+    ["Lexington, Kentucky", "US"],
   ])("«%s» usa el país o la región para decidir", (query, countryCode) => {
     expect(resolvePlace(query)).toMatchObject({ kind: "found", place: { countryCode } });
   });
@@ -65,7 +76,7 @@ describe("FOCOS-7: búsqueda de lugares", () => {
     expect(resolvePlace("Madr").kind).toBe("unknown");
   });
 
-  it.each([["Madrid, Japón", "ES"], ["Los Angeles, CA", "US"], ["Sevilla, Andalucía", "ES"]])(
+  it.each([["Madrid, Japón", "ES"], ["Sevilla, Andalucía", "ES"]])(
     "«%s»: si la región o el país no encaja, da candidatos en vez de elegir",
     (query, countryCode) => {
       const result = resolvePlace(query);
@@ -91,6 +102,30 @@ describe("FOCOS-7: búsqueda de lugares", () => {
       expect(result.candidates.map((c) => c.name)).toEqual(expect.arrayContaining(names));
     },
   );
+
+  it.each([
+    ["Gerona", ["PH", "ES"]],
+    ["Lérida", ["CO", "ES"]],
+    ["Paradise, CA", ["CA", "US"]],
+    ["Salem, IN", ["IN", "US"]],
+  ])("«%s» puede ser de dos países: pregunta", (query, countries) => {
+    const result = resolvePlace(query);
+    if (result.kind !== "ambiguous") throw new Error(result.kind);
+    expect(result.candidates.map((c) => c.countryCode)).toEqual(expect.arrayContaining(countries));
+  });
+
+  // El asistente repite la consulta con el nombre, la región y el país del candidato elegido.
+  it("un lugar con su región y su país se resuelve sin volver a preguntar", () => {
+    const country = new Intl.DisplayNames(["en"], { type: "region" });
+    const stuck = (rows as unknown as [number, string, string, string][])
+      .filter((_, i) => i % 40 === 0)
+      .map(([, name, region, code]) => ({ query: [name, region, country.of(code)].filter(Boolean).join(", "), name, code }))
+      .filter(({ query, name, code }) => {
+        const result = resolvePlace(query);
+        return result.kind !== "found" || result.place.name !== name || result.place.countryCode !== code;
+      });
+    expect(stuck).toEqual([]);
+  }, 30_000);
 
   it("no da dos candidatos que se leen igual", () => {
     for (const query of ["Tabuk", "Springfield", "San Isidro", "Santa Cruz"]) {

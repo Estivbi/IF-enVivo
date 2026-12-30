@@ -99,10 +99,10 @@ test.describe("FOCOS-5: /agentes", () => {
     await page.unroute("**/api/places**");
     await page.route("**/api/places**", async (route) => {
       const slow = route.request().url().includes("Lento");
-      if (slow) await new Promise((resolve) => setTimeout(resolve, 600));
-      else await new Promise((resolve) => setTimeout(resolve, 900));
+      if (slow) await new Promise((resolve) => setTimeout(resolve, 900));
       await route.fulfill({ json: { kind: "found", place: slow ? VALENCIA_VE : VALENCIA } });
     });
+    const late = page.waitForResponse((response) => response.url().includes("Lento"));
     await page.evaluate(async () => {
       const url = "/agentes/site-actions.js";
       const { registerActions } = await import(/* webpackIgnore: true */ url);
@@ -111,7 +111,9 @@ test.describe("FOCOS-5: /agentes", () => {
     await page.locator("#place").fill("Medio");
     await page.getByRole("button", { name: "Check", exact: true }).click();
     await expect(page.locator("#result")).toContainText("Valencia, Spain");
-    await expect(page.locator("#result")).not.toContainText("Venezuela");
+    await late;
+    await page.waitForTimeout(300);
+    await expect(page.locator("#result")).toContainText("Valencia, Spain");
   });
 
   test("FOCOS-7: la ubicación que llega tarde no pisa lo escrito, y al llegar se anuncia", async ({ page }) => {
