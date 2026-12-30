@@ -49,7 +49,7 @@ Fuentes: [FIRMS](https://firms.modaps.eosdis.nasa.gov/api/area/csv), [límite de
 - `?bbox=oeste,sur,este,norte`: incendios de la zona, hasta 1.000, primero los de mayor potencia. Se redondea hacia fuera a grados enteros. Si oeste es mayor que este, cruza el meridiano 180.
 - `?near=lon,lat`: los 50 más cercanos. Admite **un decimal como máximo**; con más responde 400, para que nadie envíe una posición exacta.
 - `status=active|all` se combina con ambos. `bbox` y `near` juntos: 400.
-- `properties` añade `countryCode`; `meta` añade `total` y `truncated`. El resto no cambia.
+- `properties` añade `countryCode`; `meta` añade `total` y `truncated`. Con `near`, `meta` lleva también `countryCode`, el país del punto (añadido en las correcciones de FOCOS-6). El resto no cambia.
 - Caché de 5 min en la CDN y en cada instancia, para que cambiar la URL no gaste la salida de datos de Neon.
 
 ### `GET /api/places?q=`

@@ -1,10 +1,10 @@
 # FOCOS
 
-Wildfires in Spain, detected automatically from satellite data (NASA FIRMS/VIIRS). No hand-kept fire lists.
+Fires around the world, detected automatically from satellite data (NASA FIRMS/VIIRS). No hand-kept fire lists.
 
 *Versión en español: [README.es.md](./README.es.md)*
 
-**Not an official alert. In an emergency, call 112.**
+**Not an official alert. In an emergency, call 112 in the EU or your local emergency number.**
 
 ## Open agentic website: "Is there a fire nearby?"
 

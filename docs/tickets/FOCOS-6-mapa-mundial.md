@@ -12,7 +12,7 @@ Queda la parte 2: respuestas de los agentes en el panel y el mapa en `/agentes`,
 ## Decisiones
 - `/embed` sigue en español y solo con España, así que «Insertar este incendio» solo sale en los de España.
 - Al elegir un incendio, la lista no cambia hasta que la persona mueve el mapa; si no, se perdería al acercarse.
-- Con la ubicación, el 112 solo se cita si la posición cae dentro del país de la conexión y es de la UE.
+- El 112 se decide con el país de la posición redondeada, que da `/api/fires?near=` en `meta.countryCode`. Antes se usaba el encuadre del mapa y fallaba en Canarias, Azores y Madeira.
 - La interfaz dice «últimas 48 horas» porque un incendio puede seguir activo ese tiempo (deuda de FOCOS-7).
 - El estilo de CARTO se descarga antes de cambiarlo: si falla, MapLibre borraría también los incendios.
 
@@ -25,4 +25,11 @@ Queda la parte 2: respuestas de los agentes en el panel y el mapa en `/agentes`,
 ## Deuda
 - El criterio 22 (30 fotogramas por segundo con 1.000 llamas) no está comprobado: en el contenedor, sin tarjeta gráfica, dio entre 11 y 23. Hay que medirlo en un portátil.
 - Los mapas de Esri y CARTO tampoco se pueden ver desde el contenedor: revisarlos en la preview.
-- Las IP del límite de peticiones no caducan. El aviso legal lo dice; falta borrarlas.
+- Si el cron de GitHub se para, las IP tampoco se borran.
+- El aviso legal no da un contacto para temas de privacidad.
+- Pegado a una frontera, el país puede ser el del pueblo vecino.
+
+## Revisión tras el merge
+`pr-reviewer` y `seguridad` se pasaron después de mergear la parte 1, no antes como pide el kit. Encontraron el fallo del 112, dos pérdidas de foco, las IP sin borrar y tests que no probaban su criterio. Se corrigen en la rama `focos-6/correcciones`.
+
+Lo que queda, sin relación directa con el ticket, está en `docs/backlog/FOCOS-8.md`.
