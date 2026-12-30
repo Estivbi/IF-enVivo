@@ -65,6 +65,8 @@ describe("FOCOS-2: cálculo de incendios cercanos", () => {
     expect(result.dataAgeHours).toBe(5);
     const { fetchFn } = api({ fires: async () => json({ ...collection, meta: { latestDetectionAt: null } }) });
     expect((await checkFires({ place: "Madrid", fetchFn, now: NOW })).dataAgeHours).toBeNull();
+    const early = new Date("2027-01-05T06:29:00Z");
+    expect((await checkFires({ place: "Madrid", fetchFn: api().fetchFn, now: early })).dataAgeHours).toBe(0);
   });
 
   it.each(["incendios", "lugares"])("si fallan los datos de %s no inventa incendios", async (which) => {
@@ -118,7 +120,7 @@ describe("FOCOS-7: check_fires en cualquier lugar", () => {
     expect(urls).toHaveLength(1);
   });
 
-  it.each([undefined, "", " a ", "a".repeat(81), "mi-ubicacion"])("con el lugar «%s» no pide nada", async (place) => {
+  it.each([undefined, "", " a ", "a".repeat(81), "mi-ubicacion", "40.41678,-3.70379", "40.4N 3.7W", "40°25' N", "40, -3"])("con el lugar «%s» no pide nada", async (place) => {
     const { fetchFn, urls } = api();
     expect(await checkFires({ place, fetchFn, now: NOW })).toMatchObject({ ok: false, code: "place" });
     expect(urls).toEqual([]);
@@ -181,10 +183,21 @@ describe("FOCOS-7: acción del sitio, sin página", () => {
     const { fetchFn } = api({ fires: async () => json({ ...collection, features: [fire("Aquí", -3.7499, 40.4499)] }) });
     vi.stubGlobal("fetch", fetchFn);
     state.location = [-3.7499, 40.4499];
-    state.onResult = vi.fn();
+    const show = vi.fn();
+    state.onQuery = () => show;
     const result = await action.execute({ place: "mi-ubicacion" });
     expect(result.fires[0].distanceKm).toBe(7);
-    expect(state.onResult).toHaveBeenCalledWith(result);
+    expect(show).toHaveBeenCalledWith(result);
+  });
+
+  it("un fallo al pintar no estropea la respuesta del asistente", async () => {
+    const { state, action } = await load();
+    vi.stubGlobal("fetch", api().fetchFn);
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    state.onQuery = () => () => {
+      throw new Error("pintar");
+    };
+    expect(await action.execute({ place: "Madrid" })).toMatchObject({ ok: true });
   });
 });
 
@@ -213,6 +226,7 @@ describe("FOCOS-2: manifiesto y red", () => {
     expect(text).toMatch(/local emergency number/i);
     const [guia, analista] = network.tools;
     expect(guia.instructions).toMatch(/several places.*ask which one/i);
+    expect(guia.instructions).toMatch(/name, region and country/);
     expect(analista.instructions).toMatch(/candidates/);
   });
 });

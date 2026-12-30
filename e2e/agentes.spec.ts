@@ -94,6 +94,52 @@ test.describe("FOCOS-5: /agentes", () => {
     expect(toolResults[0]).not.toMatch(/coord|10\.16/);
   });
 
+  test("FOCOS-7: la consulta de la persona manda sobre una anterior del asistente que llega tarde", async ({ page }) => {
+    await open(page, reply("ok"));
+    await page.unroute("**/api/places**");
+    await page.route("**/api/places**", async (route) => {
+      const slow = route.request().url().includes("Lento");
+      if (slow) await new Promise((resolve) => setTimeout(resolve, 600));
+      else await new Promise((resolve) => setTimeout(resolve, 900));
+      await route.fulfill({ json: { kind: "found", place: slow ? VALENCIA_VE : VALENCIA } });
+    });
+    await page.evaluate(async () => {
+      const url = "/agentes/site-actions.js";
+      const { registerActions } = await import(/* webpackIgnore: true */ url);
+      registerActions({ register: (a: { execute: (args: object) => void }) => a.execute({ place: "Lento" }) });
+    });
+    await page.locator("#place").fill("Medio");
+    await page.getByRole("button", { name: "Check", exact: true }).click();
+    await expect(page.locator("#result")).toContainText("Valencia, Spain");
+    await expect(page.locator("#result")).not.toContainText("Venezuela");
+  });
+
+  test("FOCOS-7: la ubicación que llega tarde no pisa lo escrito, y al llegar se anuncia", async ({ page }) => {
+    await page.addInitScript(() => {
+      const w = window as unknown as { grant: () => void };
+      navigator.geolocation.getCurrentPosition = (ok) => {
+        w.grant = () => ok({ coords: { longitude: -0.37739, latitude: 39.46975 } } as GeolocationPosition);
+      };
+    });
+    const grant = () => page.evaluate(() => (window as unknown as { grant: () => void }).grant());
+    await open(page, reply("ok"));
+    await page.getByRole("button", { name: "Use my location" }).click();
+    await expect(page.locator("#result")).toContainText("Waiting for your location");
+    await page.locator("#place").fill("Perth, Australia");
+    await grant();
+    await expect(page.locator("#place")).toHaveValue("Perth, Australia");
+    await page.getByRole("button", { name: "Use my location" }).click();
+    await grant();
+    await expect(page.locator("#place")).toHaveValue("My location");
+    await expect(page.locator("#result")).toContainText("Location ready");
+  });
+
+  test("FOCOS-7: con el campo vacío pide un lugar", async ({ page }) => {
+    await open(page, reply("ok"));
+    await page.getByRole("button", { name: "Check", exact: true }).click();
+    await expect(page.locator("#result")).toContainText("Type a city or town first");
+  });
+
   test("tiene la cabecera de FOCOS y la dirección no lleva index.html", async ({ page }) => {
     await open(page, reply("ok"));
     await expect(page.getByRole("banner").getByText("FOCOS")).toBeVisible();
