@@ -69,6 +69,17 @@ describe("FOCOS-7: API", () => {
     }
   });
 
+  it("/api/places?resolve=1 decide un lugar, da los candidatos o dice que no lo conoce", async () => {
+    const resolve = async (q: string) =>
+      (await getPlaces(request(`/api/places?resolve=1&q=${encodeURIComponent(q)}`))).json();
+    expect(await resolve("Londres")).toMatchObject({ kind: "found", place: { name: "London", countryCode: "GB" } });
+    const { kind, candidates } = await resolve("Valencia");
+    expect(kind).toBe("ambiguous");
+    expect(candidates.length).toBeGreaterThan(1);
+    expect((await resolve("xqzwkjh")).kind).toBe("unknown");
+    expect((await getPlaces(request("/api/places?resolve=1&q=a"))).status).toBe(400);
+  });
+
   it("la ingesta exige el secreto", async () => {
     expect((await runIngest(request("/api/cron/ingest"))).status).toBe(401);
   });

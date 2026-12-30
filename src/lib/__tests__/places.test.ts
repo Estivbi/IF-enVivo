@@ -48,6 +48,8 @@ describe("FOCOS-7: búsqueda de lugares", () => {
     ["Valencia, Spain", "ES"],
     ["Valencia, es", "ES"],
     ["Paris, Texas", "US"],
+    ["Paris, Texas, USA", "US"],
+    ["London, UK", "GB"],
   ])("«%s» usa el país o la región para decidir", (query, countryCode) => {
     expect(resolvePlace(query)).toMatchObject({ kind: "found", place: { countryCode } });
   });

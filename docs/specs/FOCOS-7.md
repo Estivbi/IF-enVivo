@@ -55,13 +55,14 @@ Fuentes: [FIRMS](https://firms.modaps.eosdis.nasa.gov/api/area/csv), [límite de
 ### `GET /api/places?q=`
 - `q` de 2 a 80 caracteres. Hasta 8 resultados `{ id, name, region, countryCode, coords }`, por coincidencia y población. Sin distinguir tildes ni mayúsculas, y con nombres en varios idiomas («Londres», «London»).
 - Mismo rate limit que `/api/fires`. No se guarda lo que se busca. Sin `lang`: GeoNames no dice en qué idioma está cada nombre; el del país lo traduce el navegador con `countryCode`.
+- Con `&resolve=1` (parte 2) decide un único lugar para un nombre o un `id`: `{ kind: "found", place }`, `{ kind: "ambiguous", candidates }` o `{ kind: "unknown" }`. Lo usa `check_fires`, que corre en el navegador.
 
 ### `check_fires({ place, includePast? })`
 - `place` es texto: un nombre («Valencia, Venezuela»), un `id` de `/api/places` o `mi-ubicacion`. No depende del DOM, así que sirve por el puente.
 - `mi-ubicacion` sigue siendo un valor reservado, para poder rechazarlo desde fuera.
 - Nombre ambiguo: `ok: false`, `code: "ambiguous"` y hasta 5 `candidates` (`id`, `name`, `region`, `countryCode`). Desconocido: `code: "place"`.
 - Ambiguo es que haya otro lugar con el mismo nombre y al menos una décima parte de la población del mayor. Así «Paris» es Francia y «Valencia» pregunta.
-- El resultado añade `resolvedPlace` (`name`, `region`, `countryCode`) y, en cada incendio, `countryCode`. Sigue sin devolver coordenadas.
+- El resultado añade `resolvedPlace` (`name`, `region`, `countryCode`; con `mi-ubicacion`, solo el país) y, en cada incendio, `countryCode`. Sigue sin devolver coordenadas.
 - `notice`: no es un aviso oficial; en una emergencia, el número de emergencias local (112 en España y el resto de la UE).
 
 ### Privacidad
@@ -75,6 +76,9 @@ Migración `0004`: `country_code` en `fire_events` (los existentes, `ES`) e índ
 
 ### Configuración
 `INGEST_AREA`: `world` (por defecto) o `es`.
+
+### Página `/agentes`
+El desplegable de capitales pasa a ser un campo de texto con el mismo aspecto. Si el nombre es ambiguo, muestra los candidatos para elegir. El rediseño va en FOCOS-6.
 
 ## Criterios de aceptación
 1. Dados puntos en varios continentes, cuando se ingieren, entonces se crean incendios con su `countryCode`.

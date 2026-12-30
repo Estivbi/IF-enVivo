@@ -1,21 +1,24 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { approximate, checkFires, nearestFires } from "../../../public/agentes/incendios.js";
+import { parseHocon } from "../../../public/agentes/runtime/hocon.js";
 
 const NOW = new Date("2027-01-05T12:00:00Z");
 const HOME: [number, number] = [-3.7038, 40.4168];
+const MADRID = { id: "3117735", name: "Madrid", region: "Madrid", countryCode: "ES", coords: HOME };
+const CARACAS = { id: "3646738", name: "Caracas", region: "Capital", countryCode: "VE", coords: [-66.87919, 10.48801] };
 
 function fire(municipality: string, lon: number, lat: number, status = "active") {
   return {
     type: "Feature",
     geometry: { type: "Point", coordinates: [lon, lat] },
-    properties: { municipality, province: "X", status, lastDetectedAt: "2027-01-05T06:00:00Z" },
+    properties: { municipality, province: "X", countryCode: "ES", status, lastDetectedAt: "2027-01-05T06:00:00Z" },
   };
 }
 
 const collection = {
   type: "FeatureCollection",
-  meta: { latestDetectionAt: "2027-01-05T06:30:00Z" },
+  meta: { latestDetectionAt: "2027-01-05T06:30:00Z", countryCode: "ES" },
   features: [
     fire("Lejos", 2.17, 41.38),
     fire("Cerca", -3.7, 40.5),
@@ -24,7 +27,20 @@ const collection = {
   ],
 };
 
-const ok = (body: unknown) => async () => new Response(JSON.stringify(body));
+const json = (body: unknown) => new Response(JSON.stringify(body));
+
+/** API simulada: guarda las direcciones pedidas. */
+function api({
+  places = async () => json({ kind: "found", place: MADRID }),
+  fires = async () => json(collection),
+}: { places?: () => Promise<Response>; fires?: () => Promise<Response> } = {}) {
+  const urls: string[] = [];
+  const fetchFn = async (url: string) => {
+    urls.push(url);
+    return url.startsWith("/api/places") ? places() : fires();
+  };
+  return { urls, fetchFn };
+}
 
 describe("FOCOS-2: cálculo de incendios cercanos", () => {
   it("ordena por distancia y devuelve como máximo 3", () => {
@@ -38,70 +54,137 @@ describe("FOCOS-2: cálculo de incendios cercanos", () => {
   });
 
   it("con un incendio mal formado no lanza ni inventa", async () => {
-    const broken = { ...collection, features: [{ type: "Feature" }] };
-    const result = await checkFires({ origin: HOME, fetchFn: ok(broken), now: NOW });
-    expect(result.ok).toBe(false);
+    const { fetchFn } = api({ fires: async () => json({ ...collection, features: [{ type: "Feature" }] }) });
+    const result = await checkFires({ place: "Madrid", fetchFn, now: NOW });
+    expect(result).toMatchObject({ ok: false, code: "data" });
     expect(result.fires).toBeUndefined();
   });
 
   it("calcula la antigüedad del dato en horas enteras", async () => {
-    const result = await checkFires({ origin: HOME, fetchFn: ok(collection), now: NOW });
+    const result = await checkFires({ place: "Madrid", fetchFn: api().fetchFn, now: NOW });
     expect(result.dataAgeHours).toBe(5);
-    const empty = { ...collection, meta: { latestDetectionAt: null } };
-    const without = await checkFires({ origin: HOME, fetchFn: ok(empty), now: NOW });
-    expect(without.dataAgeHours).toBeNull();
+    const { fetchFn } = api({ fires: async () => json({ ...collection, meta: { latestDetectionAt: null } }) });
+    expect((await checkFires({ place: "Madrid", fetchFn, now: NOW })).dataAgeHours).toBeNull();
   });
 
-  it("no devuelve coordenadas y remite al 112", async () => {
-    const result = await checkFires({ origin: HOME, fetchFn: ok(collection), now: NOW });
-    expect(JSON.stringify(result)).not.toMatch(/coordinates|40\.4168|-3\.70/);
-    expect(result.notice).toContain("112");
-  });
-
-  it.each([
-    ["error HTTP", async () => new Response("no", { status: 500 })],
-    ["otra forma", ok({ hola: 1 })],
-    ["red caída", async () => Promise.reject(new Error("offline"))],
-  ])("con %s no inventa incendios", async (_name, fetchFn) => {
-    const result = await checkFires({ origin: HOME, fetchFn, now: NOW });
-    expect(result.ok).toBe(false);
-    expect(result.reason).toBeTruthy();
-    expect(result.fires).toBeUndefined();
-  });
-
-  it("sin ubicación no consulta", async () => {
-    let calls = 0;
-    const fetchFn = async () => {
-      calls += 1;
-      return new Response("{}");
-    };
-    const result = await checkFires({ origin: null, fetchFn, now: NOW });
-    expect(result.ok).toBe(false);
-    expect(calls).toBe(0);
+  it.each(["incendios", "lugares"])("si fallan los datos de %s no inventa incendios", async (which) => {
+    const broken = [
+      async () => new Response("no", { status: 500 }),
+      async () => json({ hola: 1 }),
+      async () => json(null),
+      async () => new Response("<html>"),
+      async () => Promise.reject(new Error("offline")),
+    ];
+    for (const reply of broken) {
+      const { fetchFn } = api(which === "lugares" ? { places: reply } : { fires: reply });
+      const result = await checkFires({ place: "Madrid", fetchFn, now: NOW });
+      expect(result).toMatchObject({ ok: false, code: "data", reason: expect.any(String) });
+      expect(result.fires).toBeUndefined();
+    }
   });
 
   it("con incendios pasados pide status=all y lo marca", async () => {
-    let url = "";
-    const fetchFn = async (input: string) => {
-      url = input;
-      return new Response(JSON.stringify(collection));
-    };
-    const result = await checkFires({ origin: HOME, includePast: true, fetchFn, now: NOW });
-    expect(url).toContain("status=all");
+    const { fetchFn, urls } = api();
+    const result = await checkFires({ place: "Madrid", includePast: true, fetchFn, now: NOW });
+    expect(urls.at(-1)).toContain("status=all");
     expect(result.includesPast).toBe(true);
+    await checkFires({ place: "Madrid", fetchFn, now: NOW });
+    expect(urls.at(-1)).not.toContain("status=all");
   });
 });
 
-describe("FOCOS-2: acción del sitio", () => {
-  it("exige el lugar y pide la ubicación redondeada", async () => {
-    const query = vi.fn(async () => ({ ok: true }));
-    vi.doMock("../../../public/agentes/script.js", () => ({ App: { page: { query } } }));
+describe("FOCOS-7: check_fires en cualquier lugar", () => {
+  it("resuelve el nombre, pide los incendios cercanos y dice qué lugar ha usado", async () => {
+    const { fetchFn, urls } = api({ places: async () => json({ kind: "found", place: CARACAS }) });
+    const result = await checkFires({ place: "Caracas, Venezuela", fetchFn, now: NOW });
+    expect(urls).toEqual(["/api/places?resolve=1&q=Caracas%2C%20Venezuela", "/api/fires?near=-66.9,10.5"]);
+    expect(result.resolvedPlace).toEqual({ name: "Caracas", region: "Capital", countryCode: "VE" });
+    expect(result.fires[0].countryCode).toBe("ES");
+  });
+
+  it("con un nombre ambiguo da los candidatos y no consulta incendios", async () => {
+    const candidates = [MADRID, CARACAS];
+    const { fetchFn, urls } = api({ places: async () => json({ kind: "ambiguous", candidates }) });
+    const result = await checkFires({ place: "Valencia", fetchFn, now: NOW });
+    expect(result).toMatchObject({ ok: false, code: "ambiguous" });
+    expect(result.candidates[1]).toEqual({ id: "3646738", name: "Caracas", region: "Capital", countryCode: "VE" });
+    expect(result.fires).toBeUndefined();
+    expect(urls).toHaveLength(1);
+  });
+
+  it("con un lugar desconocido lo dice y no consulta incendios", async () => {
+    const { fetchFn, urls } = api({ places: async () => json({ kind: "unknown" }) });
+    expect(await checkFires({ place: "Xqzwkjh", fetchFn, now: NOW })).toMatchObject({ ok: false, code: "place" });
+    expect(urls).toHaveLength(1);
+  });
+
+  it.each([undefined, "", " a ", "a".repeat(81), "mi-ubicacion"])("con el lugar «%s» no pide nada", async (place) => {
+    const { fetchFn, urls } = api();
+    expect(await checkFires({ place, fetchFn, now: NOW })).toMatchObject({ ok: false, code: "place" });
+    expect(urls).toEqual([]);
+  });
+
+  it("con mi-ubicacion ninguna petición lleva más de un decimal ni busca el lugar", async () => {
+    const exact: [number, number] = [-3.70379, 40.41678];
+    const { fetchFn, urls } = api();
+    const result = await checkFires({ place: "mi-ubicacion", location: exact, fetchFn, now: NOW });
+    expect(urls).toEqual(["/api/fires?near=-3.7,40.4"]);
+    expect(result.resolvedPlace).toEqual({ name: "mi-ubicacion", region: null, countryCode: "ES" });
+  });
+
+  it("la página mide desde el punto exacto y el asistente desde el redondeado", async () => {
+    const location: [number, number] = [-3.7499, 40.4499];
+    const fires = async () => json({ ...collection, features: [fire("Aquí", -3.7499, 40.4499)] });
+    const ask = (coarse: boolean) =>
+      checkFires({ place: "mi-ubicacion", location, coarse, fetchFn: api({ fires }).fetchFn, now: NOW });
+    expect((await ask(false)).fires[0].distanceKm).toBe(0);
+    expect((await ask(true)).fires[0].distanceKm).toBe(7);
+  });
+
+  it("no devuelve coordenadas y remite al número de emergencias local", async () => {
+    const result = await checkFires({ place: "Madrid", fetchFn: api().fetchFn, now: NOW });
+    expect(JSON.stringify(result)).not.toMatch(/coord|40\.4|-3\.7/);
+    expect(result.notice).toMatch(/no es un aviso oficial.*número de emergencias local.*112 en España y el resto de la UE/i);
+  });
+});
+
+describe("FOCOS-7: acción del sitio, sin página", () => {
+  type Action = {
+    inputSchema: { required: string[]; properties: { place: { enum?: string[] } } };
+    execute: (args: object) => Promise<{ ok: boolean; code?: string; fires: { distanceKm: number }[] }>;
+  };
+  afterEach(() => vi.unstubAllGlobals());
+
+  async function load() {
+    vi.resetModules();
+    const { state } = await import("../../../public/agentes/estado.js");
     const { registerActions } = await import("../../../public/agentes/site-actions.js");
-    let action!: { inputSchema: { required: string[] }; execute: (args: object) => Promise<unknown> };
-    registerActions({ register: (definition: typeof action) => (action = definition) });
+    let action!: Action;
+    registerActions({ register: (definition: Action) => (action = definition) });
+    return { state, action };
+  }
+
+  it("se carga sin DOM, exige el lugar y no lo limita a una lista", async () => {
+    expect(typeof document).toBe("undefined");
+    const { action } = await load();
     expect(action.inputSchema.required).toEqual(["place"]);
-    await action.execute({ place: "mi-ubicacion" });
-    expect(query).toHaveBeenCalledWith({ place: "mi-ubicacion", coarse: true });
+    expect(action.inputSchema.properties.place.enum).toBeUndefined();
+  });
+
+  it("sin ubicación compartida rechaza mi-ubicacion", async () => {
+    const { action } = await load();
+    expect(await action.execute({ place: "mi-ubicacion" })).toMatchObject({ ok: false, code: "place" });
+  });
+
+  it("usa la ubicación redondeada y avisa a la página del resultado", async () => {
+    const { state, action } = await load();
+    const { fetchFn } = api({ fires: async () => json({ ...collection, features: [fire("Aquí", -3.7499, 40.4499)] }) });
+    vi.stubGlobal("fetch", fetchFn);
+    state.location = [-3.7499, 40.4499];
+    state.onResult = vi.fn();
+    const result = await action.execute({ place: "mi-ubicacion" });
+    expect(result.fires[0].distanceKm).toBe(7);
+    expect(state.onResult).toHaveBeenCalledWith(result);
   });
 });
 
@@ -116,5 +199,20 @@ describe("FOCOS-2: manifiesto y red", () => {
     );
     expect(agents.map((a: { name: string }) => a.name)).toEqual(["guia", "analista"]);
     expect(agents[1].tools).toContain("website_check_fires");
+  });
+  it("FOCOS-7: focos.network.json sale de focos.hocon", () => {
+    const source = parseHocon(readFileSync("public/agentes/focos.hocon", "utf8"));
+    source.tools.push({ name: "website_check_fires", toolbox: "website_check_fires" });
+    expect(read("focos.network.json")).toEqual(source);
+  });
+
+  it("FOCOS-7: la red no se limita a España y pide elegir si hay ambigüedad", () => {
+    const network = read("focos.network.json");
+    const text = JSON.stringify([network, read("agent-manifest.json").networks]);
+    expect(text).not.toMatch(/in Spain[.\"]|Spanish|province capital/i);
+    expect(text).toMatch(/local emergency number/i);
+    const [guia, analista] = network.tools;
+    expect(guia.instructions).toMatch(/several places.*ask which one/i);
+    expect(analista.instructions).toMatch(/candidates/);
   });
 });

@@ -1,9 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
 
+const VALENCIA = { id: "2509954", name: "Valencia", region: "Valencia", countryCode: "ES", coords: [-0.37739, 39.46975] };
+const VALENCIA_VE = { id: "3625549", name: "Valencia", region: "Carabobo", countryCode: "VE", coords: [-68.00044, 10.16153] };
+
 const VALENCIA_FIRE = {
   type: "Feature",
   geometry: { type: "Point", coordinates: [-1, 39.75] },
-  properties: { municipality: "Chelva", province: "Valencia", status: "active", lastDetectedAt: new Date().toISOString() },
+  properties: { municipality: "Chelva", province: "Valencia", countryCode: "ES", status: "active", lastDetectedAt: new Date().toISOString() },
 };
 
 /** Abre /agentes con los datos de incendios y el modelo simulados. */
@@ -11,6 +14,12 @@ async function open(page: Page, model: { status: number; contentType: string; bo
   await page.route("**/api/fires**", (route) =>
     route.fulfill({ json: { type: "FeatureCollection", features: [VALENCIA_FIRE], meta: { latestDetectionAt: new Date().toISOString() } } }),
   );
+  await page.route("**/api/places**", (route) => {
+    const byId = route.request().url().includes(VALENCIA.id);
+    return route.fulfill({
+      json: byId ? { kind: "found", place: VALENCIA } : { kind: "ambiguous", candidates: [VALENCIA_VE, VALENCIA] },
+    });
+  });
   await page.route("**/api/llm/**", (route) => route.fulfill(model));
   await page.goto("/agentes");
   await expect(page.locator("#assistant-status")).toHaveText("Assistant ready.");
@@ -39,9 +48,50 @@ test.describe("FOCOS-5: /agentes", () => {
     await open(page, { status: 429, contentType: "text/plain; charset=utf-8", body: "The assistant has reached its free limit." });
     await ask(page, "Is there a fire near Valencia?");
     await expect(page.locator("#agent-app")).toContainText("The assistant has reached its free limit.");
-    await page.locator("#place").selectOption("valencia");
+    await page.locator("#place").fill("Valencia");
     await page.getByRole("button", { name: "Check", exact: true }).click();
-    await expect(page.locator("#result")).toContainText("Chelva, Valencia");
+    await page.getByRole("button", { name: "Valencia, Carabobo, Venezuela" }).waitFor();
+    await page.getByRole("button", { name: "Valencia, Spain" }).click();
+    await expect(page.locator("#result")).toContainText("Chelva, Valencia, Spain");
+  });
+
+  test("FOCOS-7: la ubicación compartida no sale con más de un decimal", async ({ page, context }) => {
+    await context.grantPermissions(["geolocation"]);
+    await context.setGeolocation({ latitude: 39.46975, longitude: -0.37739 });
+    await open(page, reply("ok"));
+    const urls: string[] = [];
+    page.on("request", (request) => urls.push(request.url()));
+    await page.getByRole("button", { name: "Use my location" }).click();
+    await expect(page.locator("#place")).toHaveValue("My location");
+    await page.getByRole("button", { name: "Check", exact: true }).click();
+    await expect(page.locator("#result")).toContainText("Chelva, Valencia, Spain");
+    expect(urls.filter((url) => url.includes("/api/"))).toEqual([expect.stringMatching(/\/api\/fires\?near=-0\.4,39\.5$/)]);
+  });
+
+  test("FOCOS-7: el asistente consulta un lugar de fuera de España con la red real", async ({ page }) => {
+    await open(page, reply("ok"));
+    await page.unroute("**/api/places**");
+    await page.route("**/api/places**", (route) => route.fulfill({ json: { kind: "found", place: VALENCIA_VE } }));
+    await page.unroute("**/api/llm/**");
+    const call = (name: string, args: object) =>
+      `data: ${JSON.stringify({ choices: [{ index: 0, delta: { role: "assistant", tool_calls: [{ index: 0, id: `c_${name}`, type: "function", function: { name, arguments: JSON.stringify(args) } }] }, finish_reason: null }] })}\n\ndata: ${JSON.stringify({ choices: [{ index: 0, delta: {}, finish_reason: "tool_calls" }] })}\n\ndata: [DONE]\n\n`;
+    const toolResults: string[] = [];
+    await page.route("**/api/llm/**", (route) => {
+      const { messages, tools } = route.request().postDataJSON();
+      const last = messages.at(-1);
+      if (last.role === "tool") toolResults.push(last.content);
+      const [name] = tools.map((t: { function: { name: string } }) => t.function.name);
+      const body =
+        last.role === "tool"
+          ? reply("Fires checked for Valencia, Venezuela.").body
+          : call(name, name === "analista" ? { request: "Valencia, Venezuela" } : { place: "Valencia, Venezuela" });
+      return route.fulfill({ status: 200, contentType: "text/event-stream", body });
+    });
+    await ask(page, "Is there a fire near Valencia, Venezuela?");
+    await expect(page.locator("#agent-app")).toContainText("Fires checked for Valencia, Venezuela.");
+    await expect(page.locator("#result")).toContainText("Chelva");
+    expect(toolResults[0]).toContain("Carabobo");
+    expect(toolResults[0]).not.toMatch(/coord|10\.16/);
   });
 
   test("tiene la cabecera de FOCOS y la dirección no lleva index.html", async ({ page }) => {
