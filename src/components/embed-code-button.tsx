@@ -11,7 +11,7 @@ export function EmbedCodeButton({ t, fireId, label }: { t: Messages["embed"]; fi
   function snippet() {
     const origin = typeof window !== "undefined" ? window.location.origin : "";
     const src = fireId ? `${origin}/embed?id=${fireId}` : `${origin}/embed`;
-    return `<iframe src="${src}" width="600" height="450" style="border:0" loading="lazy" title="Mapa de incendios FOCOS"></iframe>`;
+    return `<iframe src="${src}" width="600" height="450" style="border:0" loading="lazy" title="${t.frameTitle}"></iframe>`;
   }
 
   async function copy() {

@@ -4,6 +4,7 @@ import { db } from "@/db/client";
 import { fetchFirmsHotspots, type IngestArea } from "@/lib/firms";
 import { reverseGeocode } from "@/lib/geocode";
 import { ingest } from "@/lib/ingest";
+import { deleteOldIps } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 // Máximo del plan Hobby: descargar el mundo entero y nombrar hasta 40 incendios
@@ -34,6 +35,13 @@ export async function POST(req: NextRequest) {
 async function runIngest(req: NextRequest) {
   if (!isAuthorized(req)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  // Antes de descargar nada: el borrado no depende de que FIRMS responda.
+  try {
+    await deleteOldIps();
+  } catch (error) {
+    console.error("No se han podido borrar las IP antiguas", error);
   }
 
   const mapKey = process.env.FIRMS_MAP_KEY;

@@ -164,11 +164,12 @@ export const LEGAL: Record<Locale, PageContent> = {
         body: [
           "FOCOS no tiene registro ni formularios de contacto, y no usa cookies de seguimiento, publicidad ni analítica.",
           [
-            "Dirección IP: se guarda junto a un contador de peticiones, para evitar abusos del servicio.",
+            "Dirección IP: se guarda junto a un contador de peticiones, para evitar abusos del servicio, y se borra normalmente en menos de 24 horas desde tu última visita.",
             "País: se deduce de tu conexión para abrir el mapa en él. FOCOS no lo guarda.",
             "Ubicación: solo se pide si pulsas el botón. La posición exacta se queda en el navegador y al servidor se envía redondeada, a unos 10 km.",
+            "Búsquedas: el lugar que escribes se envía al servidor para encontrarlo. FOCOS no lo guarda.",
             "Cookies propias: una recuerda el idioma (focos-lang) y otra que ya has visto el recorrido (focos-tour). Duran un año.",
-            "Mapas: las imágenes se descargan de Esri, CARTO, la NASA y EUMETSAT, que reciben tu dirección IP como en cualquier visita a una web.",
+            "Mapas: las imágenes se descargan de Esri, CARTO, la NASA y EUMETSAT, que reciben tu dirección IP y la zona del mapa que estás viendo.",
             "Alojamiento: la web está en Vercel y la base de datos en Neon.",
           ],
         ],
@@ -227,11 +228,12 @@ export const LEGAL: Record<Locale, PageContent> = {
         body: [
           "FOCOS has no accounts or contact forms, and uses no tracking, advertising or analytics cookies.",
           [
-            "IP address: stored next to a request counter, to prevent abuse of the service.",
+            "IP address: stored next to a request counter, to prevent abuse of the service, and normally deleted within 24 hours of your last visit.",
             "Country: worked out from your connection to open the map there. FOCOS does not store it.",
             "Location: requested only if you press the button. The exact position stays in your browser and is sent to the server rounded to about 10 km.",
+            "Searches: the place you type is sent to the server to find it. FOCOS does not store it.",
             "Own cookies: one remembers the language (focos-lang) and another that you have seen the tour (focos-tour). They last one year.",
-            "Maps: images are downloaded from Esri, CARTO, NASA and EUMETSAT, which receive your IP address as in any visit to a website.",
+            "Maps: images are downloaded from Esri, CARTO, NASA and EUMETSAT, which receive your IP address and the area of the map you are viewing.",
             "Hosting: the website runs on Vercel and the database on Neon.",
           ],
         ],

@@ -60,7 +60,10 @@ export function AnswerPanel({
             </p>
           </>
         )}
-        <p className="font-medium text-fire">{emergency ? t.emergency(emergency) : t.emergencyLocal}</p>
+        {/* Sin país todavía, se espera: un lector de pantalla no debe anunciar dos números. */}
+        {(countryCode || state.status !== "loading") && (
+          <p className="font-medium text-fire">{emergency ? t.emergency(emergency) : t.emergencyLocal}</p>
+        )}
       </div>
     </section>
   );
