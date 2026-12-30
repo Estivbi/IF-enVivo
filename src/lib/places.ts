@@ -25,7 +25,7 @@ export type Place = {
 
 export type Nearest = { place: Place; distanceKm: number };
 
-type Entry = { place: Place; population: number; names: string[] };
+type Entry = { place: Place; population: number; names: string[]; region: string };
 
 export type Resolution =
   | { kind: "found"; place: Place }
@@ -56,6 +56,7 @@ function data() {
   const entries = (rows as unknown as Row[]).map(([id, name, region, countryCode, lat, lon, population, others]) => ({
     place: { id: String(id), name, region, countryCode, coords: [lon, lat] as [number, number] },
     population,
+    region: normalize(region),
     names: [normalize(name), ...(others ? others.split("|") : [])],
   }));
   cache = { entries, byId: new Map(entries.map((entry) => [entry.place.id, entry])) };
@@ -64,7 +65,7 @@ function data() {
 
 // Formas habituales que no son ni el código ni el nombre oficial, ya normalizadas.
 const COUNTRY_ALIASES: Record<string, string[]> = {
-  uk: ["GB"], usa: ["US"], "u s a": ["US"], eeuu: ["US"], "ee uu": ["US"], "united states of america": ["US"],
+  uk: ["GB"], "great britain": ["GB"], "gran bretana": ["GB"], usa: ["US"], "u s a": ["US"], eeuu: ["US"], "ee uu": ["US"], "united states of america": ["US"],
   turkey: ["TR"], "czech republic": ["CZ"], "republica checa": ["CZ"], uae: ["AE"], eau: ["AE"],
   "ivory coast": ["CI"], korea: ["KR"], holland: ["NL"], holanda: ["NL"], "cape verde": ["CV"],
   macedonia: ["MK"], swaziland: ["SZ"], myanmar: ["MM"], burma: ["MM"], birmania: ["MM"],
@@ -87,11 +88,12 @@ const SPANISH_REGIONS: Record<string, string> = {
   andalucia: "andalusia", aragon: "aragon", baleares: "balearic islands", "islas baleares": "balearic islands",
   mallorca: "balearic islands", menorca: "balearic islands", canarias: "canary islands", "islas canarias": "canary islands",
   tenerife: "canary islands", "gran canaria": "canary islands", lanzarote: "canary islands", fuerteventura: "canary islands",
-  "la gomera": "canary islands", "el hierro": "canary islands", "castilla la mancha": "castille la mancha",
+  "la palma": "canary islands", "la gomera": "canary islands", formentera: "balearic islands", "el hierro": "canary islands", "castilla la mancha": "castille la mancha",
   "castilla y leon": "castille and leon", cataluna: "catalonia", catalunya: "catalonia", "pais vasco": "basque country",
   euskadi: "basque country", navarra: "navarre", "comunidad valenciana": "valencia", "comunitat valenciana": "valencia",
   "comunidad de madrid": "madrid", "region de murcia": "murcia",
 };
+const CONTINENTS = new Set(["africa", "america", "asia", "europa", "europe", "oceania"]);
 const MAX_AREAS = 3;
 const countryNames = ["es", "en"].map((lang) => new Intl.DisplayNames([lang], { type: "region" }));
 const areasByCountry = new Map<string, Set<string>>();
@@ -110,8 +112,7 @@ function inCountry({ place }: Entry, area: string): boolean {
   return countryAreas(place.countryCode).has(area) || !!own(COUNTRY_ALIASES, area)?.includes(place.countryCode);
 }
 
-function inRegion({ place }: Entry, area: string): boolean {
-  const region = normalize(place.region);
+function inRegion({ place, region }: Entry, area: string): boolean {
   return (
     region === area ||
     (place.countryCode === "US" && own(US_STATES, area) === region) ||
@@ -132,7 +133,7 @@ function knownAreas() {
       regions: new Set([
         ...Object.keys(US_STATES),
         ...Object.keys(SPANISH_REGIONS),
-        ...entries.map((entry) => normalize(entry.place.region)).filter(Boolean),
+        ...entries.map((entry) => entry.region).filter(Boolean),
       ]),
     };
   }
@@ -230,19 +231,22 @@ function candidatesIn(name: string, named: Entry[], areas: string[]): { fits: bo
 }
 
 /**
- * `name` es un país o una región, sin más. Devuelve los lugares de esa zona que se
- * llaman igual («México», «Murcia»), o null si es la zona entera («Grecia»).
+ * `name` es un país o una región, sola o con su país («Sicilia, Italia»). Devuelve los
+ * lugares que se llaman igual («México», «Murcia») o "area" si es la zona entera («Grecia»).
  */
-function withinArea(name: string, named: Entry[]): Entry[] | null {
-  const inside = data().entries.filter((entry) => inArea(entry, name));
+function withinArea(name: string, named: Entry[], areas: string[]): Entry[] | "area" {
+  const inside = data().entries.filter((entry) => inArea(entry, name) && areas.every((area) => inArea(entry, area)));
+  if (inside.length === 0) return named;
+  const isCountry = knownAreas().countries.has(name);
   // Un pueblo de Huila que se llama Colombia no es lo que se pide con «Colombia».
-  const cities = named.filter(
-    (e) => inArea(e, name) && (e.names[0] === `${name} city` || e.population >= inside[0].population * AMBIGUOUS_RATIO),
-  );
-  if (cities.length > 0) return knownAreas().countries.has(name) ? cities : named;
-  // «Granada» es antes la ciudad que el país; «Asturias», antes la región que un pueblo filipino.
+  const isCity = (e: Entry) => e.names[0] === `${name} city` || e.population >= inside[0].population * AMBIGUOUS_RATIO;
+  const cities = named.filter((entry) => inside.includes(entry) && isCity(entry));
+  if (cities.length > 0) return isCountry ? cities : named;
+  // Fuera de la zona solo cuenta quien se llama justo así y es conocido: «Granada» es antes la
+  // ciudad que el país; «Washington», antes la capital que el estado. Luanda no es «Ruanda».
   const people = inside.reduce((sum, entry) => sum + entry.population, 0);
-  return named.length > 0 && named[0].population > people * AMBIGUOUS_RATIO ? named : null;
+  const minimum = isCountry ? people : people * AMBIGUOUS_RATIO;
+  return named.some((entry) => entry.names[0] === name && entry.population > minimum) ? named : "area";
 }
 
 /** Un único lugar para un nombre o un id, o los candidatos si no está claro. */
@@ -251,7 +255,8 @@ export function resolvePlace(query: string): Resolution {
   if (byId) return { kind: "found", place: byId };
 
   // «Valencia (Venezuela)» y «Perth Australia» valen lo mismo que con coma.
-  const attempts = [query, query.replace(/[()]/g, ","), ...splitTail(query)];
+  const text = query.trim().replace(/^the /i, "");
+  const attempts = new Set([isKnownArea(normalize(text)) ? text : query, query.replace(/[()]/g, ","), ...splitTail(query)]);
   for (const attempt of attempts) {
     const result = resolveParts(attempt.split(",").map(normalize).filter(Boolean));
     if (result.kind !== "unknown") return result;
@@ -276,9 +281,11 @@ function resolveParts(parts: string[]): Resolution {
     const areas = areasOf(parts.slice(size));
     if (!name || areas.length > MAX_AREAS) continue;
     let named = data().entries.filter((entry) => entry.names.includes(name));
-    if (parts.length === 1 && (name.length > 2 || own(COUNTRY_ALIASES, name)) && isKnownArea(name)) {
-      const cities = withinArea(name, named);
-      if (!cities) return { kind: "area" };
+    if (size === 1 && areas.length === 0 && CONTINENTS.has(name)) return { kind: "area" };
+    const fitsRegion = areas.some((area) => !knownAreas().countries.has(area)) && named.some((e) => areas.every((a) => inArea(e, a)));
+    if (size === 1 && (name.length > 2 || own(COUNTRY_ALIASES, name)) && isKnownArea(name) && !fitsRegion) {
+      const cities = withinArea(name, named, areas);
+      if (cities === "area") return { kind: "area" };
       named = cities;
     }
     if (named.length === 0) continue;

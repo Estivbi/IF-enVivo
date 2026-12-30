@@ -162,7 +162,11 @@ class Page {
   }
 
   country(code) {
-    return code ? this.countries.of(code) : null;
+    try {
+      return code ? this.countries.of(code) : null;
+    } catch {
+      return code;
+    }
   }
 
   candidate({ id, name, region, countryCode }) {

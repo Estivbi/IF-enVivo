@@ -48,7 +48,7 @@ export function approximate(origin) {
 
 /** Coordenadas, códigos Plus o enlaces de mapas escritos a mano: no se envían, podrían ser la posición exacta. */
 const looksLikeCoordinates = (text) =>
-  (text.match(/\p{Nd}+/gu) ?? []).length > 1 || /\p{Nd}\s*[°º˚]|\p{Nd}{10}|\p{No}|\+|:\/\//u.test(text);
+  (text.match(/\p{Nd}+/gu) ?? []).length > 1 || /\p{Nd}\s*[°º˚]|\p{Nd}{10}|\p{No}|\+|:\/\/|\.\p{L}{2,}\/|\p{L}{3,}\.\p{L}{3,}\.\p{L}{3,}/u.test(text);
 
 const failure = (reason, code = "data", extra = {}) => ({ ok: false, code, reason, ...extra, notice: NOTICE });
 
