@@ -61,7 +61,7 @@ Fuentes: [FIRMS](https://firms.modaps.eosdis.nasa.gov/api/area/csv), [límite de
 - `place` es texto: un nombre («Valencia, Venezuela»), un `id` de `/api/places` o `mi-ubicacion`. No depende del DOM, así que sirve por el puente.
 - `mi-ubicacion` sigue siendo un valor reservado, para poder rechazarlo desde fuera.
 - Nombre ambiguo: `ok: false`, `code: "ambiguous"` y hasta 5 `candidates` (`id`, `name`, `region`, `countryCode`). Desconocido: `code: "place"`. País o región sin una ciudad que se llame igual («Grecia»): `code: "area"`, y se pide una población.
-- Ambiguo es que haya otro lugar con el mismo nombre y al menos una décima parte de la población del mayor. Así «Paris» es Francia y «Valencia» pregunta. Un nombre alternativo de GeoNames solo cuenta si se parece al principal o si esa ciudad es más de diez veces mayor: «Zaragoza» no pregunta por Tijuana, y «Gerona» sí pregunta por Girona.
+- Ambiguo es que haya otro lugar con el mismo nombre y al menos una quinceava parte de la población del mayor (antes, una décima; ajuste del 30 dic, **pendiente de que Carol lo valide en la PR**, para que «León», «Guadalajara» y «Cuenca» pregunten en vez de ir a México y Ecuador). Así «Paris» es Francia y «Valencia» pregunta. Un nombre alternativo de GeoNames solo cuenta si se parece al principal o si esa ciudad es más de diez veces mayor: «Zaragoza» no pregunta por Tijuana, y «Gerona» sí pregunta por Girona.
 - Las siglas de los estados de EE. UU. valen como región. Si también son un país («CA») y hay un lugar en cada uno, pregunta.
 - Si el nombre existe pero no en la región o el país indicados, también da candidatos.
 - Un texto con forma de coordenadas se rechaza sin enviarlo.
