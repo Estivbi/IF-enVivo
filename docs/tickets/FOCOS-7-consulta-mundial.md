@@ -25,12 +25,13 @@ Si algo falla: `INGEST_AREA=es` en Vercel y redeploy.
 ## Probar con el modelo real
 Hasta ahora, solo con el modelo simulado. Cuando esté `LLM_API_KEY`:
 1. «¿Hay algún incendio cerca de Valencia?»: pregunta cuál y no da incendios. Al contestar «la de Venezuela», responde sobre esa.
-2. «Is there a fire near Perth, Australia?»: responde en inglés y nombra el lugar con su país.
-3. «¿Hay fuego cerca?» sin lugar: pregunta por uno.
-4. «¿Hay fuego cerca de mi ubicación?» sin compartirla y después de compartirla.
-5. Un lugar inventado: dice que no lo conoce y no lo cambia por otro.
-6. Un lugar fuera de la UE: no da otro número de emergencias inventado.
-7. Medir el gasto por pregunta. El esquema de la acción ya no lleva la lista de capitales, así que debería bajar.
+2. «Springfield», y después «the one in Missouri»: pregunta y luego responde sobre esa, sin repetir la pregunta.
+3. «Is there a fire near Perth, Australia?»: responde en inglés y nombra el lugar con su país.
+4. «¿Hay fuego cerca?» sin lugar: pregunta por uno.
+5. «¿Hay fuego cerca de mi ubicación?» sin compartirla y después de compartirla.
+6. Un lugar inventado: dice que no lo conoce y no lo cambia por otro.
+7. Un lugar fuera de la UE: no da otro número de emergencias inventado.
+8. Medir el gasto por pregunta. El esquema de la acción ya no lleva la lista de capitales, así que debería bajar.
 
 ## Qué se midió
 En producción, 29 dic 2026: 80.151 detecciones, 6.134 incendios en 97 países, 9 s, y la base pasó de 10 a 16 MB. Antes, con datos inventados:
@@ -46,10 +47,14 @@ Con 105.000 detecciones inventadas y repartidas al azar, agrupar tarda 0,3 s y l
 ## Tras la revisión
 Se corrigió que los incendios de la frontera con Portugal salieran como portugueses, que un fallo de Nominatim dejara sin mostrar los de España, que un incendio que supera los 50 km quedara duplicado y que un corte a media escritura perdiera detecciones.
 
+### Parte 2
+Los dos verificadores se pasaron con contexto limpio antes de la PR. Se corrigió que un nombre alternativo eligiera otra ciudad («Tortosa» daba Tartus, en Siria), que una consulta anterior del asistente tapara la de la persona, que la ubicación tardía pisara lo escrito y que unas coordenadas escritas a mano salieran del navegador.
+
 ## Deuda
 - Quien pida muchas zonas distintas a propósito aún puede gastar la salida de datos de Neon; solo lo frena el límite de 60 peticiones por minuto.
 - Los puntos guardados antes de partir un incendio extenso siguen en el trozo que conserva el identificador.
 - Un incendio puede seguir activo hasta 48 h: mientras FIRMS lo incluye en su ventana de dos días, no se cierra. Ya pasaba antes.
 - Fuera de España, junto a una frontera, el país puede ser el del pueblo vecino.
-- Una región escrita en un idioma distinto del de GeoNames («Toledo, Castilla-La Mancha») no se reconoce; con el país («Toledo, España») sí.
+- Una región escrita en un idioma distinto del de GeoNames («Toledo, Castilla-La Mancha») no se reconoce y salen candidatos; con el país («Toledo, España») se resuelve.
+- Los nombres de lugares pueden venir de OpenStreetMap y llegan al modelo como datos; la red solo tiene una acción, de lectura.
 - `build_network.mjs --check` no se ha ejecutado en la parte 2: el entorno no llega al repositorio de la skill. `focos.network.json` se generó con el lector HOCON del runtime y un test compara los dos archivos.

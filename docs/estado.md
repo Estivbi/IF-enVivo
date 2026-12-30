@@ -4,8 +4,8 @@
 - Pendiente: hora de la última ingesta, red de agentes para el concurso.
 - `npm audit --omit=dev` da 0 avisos. Los de desarrollo están en FOCOS-8.
 
-## En revisión: FOCOS-2
-Web agéntica en `public/agentes/` (rama `focos-2/web-agentica`), pendiente de aprobar la spec. Siguiente: FOCOS-3, ayuntamiento de prueba en otro origen.
+## FOCOS-2
+Web agéntica en `public/agentes/`, mergeada (PR 5). Siguiente: FOCOS-3, ayuntamiento de prueba en otro origen.
 
 ## FOCOS-5
 Mergeado (PR 10). Asistente sin clave en `/agentes`, todavía con el diseño oscuro anterior y sin enlace desde el mapa (lo integra la parte 2 de FOCOS-6). Falta comprar saldo de Vercel AI Gateway y guardar `LLM_API_KEY` en Vercel (ADR 0009). Siguiente: FOCOS-3.

@@ -61,7 +61,9 @@ Fuentes: [FIRMS](https://firms.modaps.eosdis.nasa.gov/api/area/csv), [límite de
 - `place` es texto: un nombre («Valencia, Venezuela»), un `id` de `/api/places` o `mi-ubicacion`. No depende del DOM, así que sirve por el puente.
 - `mi-ubicacion` sigue siendo un valor reservado, para poder rechazarlo desde fuera.
 - Nombre ambiguo: `ok: false`, `code: "ambiguous"` y hasta 5 `candidates` (`id`, `name`, `region`, `countryCode`). Desconocido: `code: "place"`.
-- Ambiguo es que haya otro lugar con el mismo nombre y al menos una décima parte de la población del mayor. Así «Paris» es Francia y «Valencia» pregunta.
+- Ambiguo es que haya otro lugar con el mismo nombre y al menos una décima parte de la población del mayor. Así «Paris» es Francia y «Valencia» pregunta. Un nombre alternativo de GeoNames solo cuenta si se parece al principal o si esa ciudad es más de diez veces mayor: «Zaragoza» no pregunta por Tijuana.
+- Si el nombre existe pero no en la región o el país indicados, también da candidatos.
+- Un texto con forma de coordenadas se rechaza sin enviarlo.
 - El resultado añade `resolvedPlace` (`name`, `region`, `countryCode`; con `mi-ubicacion`, solo el país) y, en cada incendio, `countryCode`. Sigue sin devolver coordenadas.
 - `notice`: no es un aviso oficial; en una emergencia, el número de emergencias local (112 en España y el resto de la UE).
 
