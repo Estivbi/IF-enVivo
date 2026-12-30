@@ -38,6 +38,8 @@ const MAX_RESULTS = 8;
 const MAX_CANDIDATES = 5;
 // Con menos de una décima parte de la población del mayor, no hay duda de cuál es.
 const AMBIGUOUS_RATIO = 0.1;
+// En España, una veinticincoava parte: «León», «Cuenca» o «Mérida» también son las de aquí.
+const SPAIN_RATIO = 0.04;
 
 /** Igual que en scripts/generar-lugares.mjs. */
 function normalize(text: string): string {
@@ -181,7 +183,11 @@ function editDistance(a: string, b: string): number {
  */
 function sameName(name: string, matches: Entry[]): Entry[] {
   const inTitle = (entry: Entry) => ` ${entry.names[0]} `.includes(` ${name} `);
-  const largest = (entries: Entry[]) => entries.filter((e) => e.population >= entries[0].population * AMBIGUOUS_RATIO);
+  const largest = (entries: Entry[]) =>
+    entries.filter((e) => {
+      const isSpanish = e.place.countryCode === "ES" && e.names[0] === name;
+      return e.population >= entries[0].population * (isSpanish ? SPAIN_RATIO : AMBIGUOUS_RATIO);
+    });
 
   const titled = matches.filter(inTitle);
   const other = matches.filter((entry) => !inTitle(entry));
