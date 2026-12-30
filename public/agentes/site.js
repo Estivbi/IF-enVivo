@@ -12,6 +12,10 @@ try {
   });
   const needsKey = !engine.mockLLM && !engine.publisherFundedLLM && (!engine.byokKey || engine.byokKey === "demo");
   status.textContent = needsKey ? App.page.text.needsKey : App.page.text.ready;
+  const first = document.querySelector("#ns-msgs .ns-msg.bot");
+  if (first && !needsKey) {
+    first.textContent = App.page.text.greeting;
+  }
 } catch (error) {
   status.textContent = App.page.text.broken;
   console.error("Assistant startup failed", error);

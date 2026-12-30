@@ -15,7 +15,7 @@ When there is smoke on the horizon, people want one short answer: how close is i
 FOCOS detects wildfires in Spain from NASA satellite data. Its agentic page lets you pick a place, or share your location, and get the nearest fires and the age of the data. You can use the page directly or ask two agents running in your browser.
 
 ## How we built it
-A Neuro SAN network with two agents and one site action, run by the open agentic web browser runtime with the visitor's own key. The action computes distance and data age in plain JavaScript. The data comes from our existing pipeline: satellite detections, clustering and geocoding.
+A Neuro SAN network with two agents and one site action, run by the open agentic web browser runtime. The site pays for a default model; visitors can bring their own key. The action computes distance and data age in plain JavaScript. The data comes from our existing pipeline: satellite detections, clustering and geocoding.
 
 ## Challenges
 Making sure the assistant never answers about a place nobody asked for, and that a visitor's location cannot be worked out from the distances it receives.

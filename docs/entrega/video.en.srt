@@ -10,7 +10,7 @@ how far the fire is, and how old the data is.
 
 3
 00:00:25,000 --> 00:00:45,000
-I pick a place and check. No key is needed:
+I pick a place and check:
 distance and data age are computed by code.
 
 4

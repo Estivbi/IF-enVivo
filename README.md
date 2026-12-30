@@ -20,8 +20,8 @@ Pick a Spanish province capital, or share your location, and see the nearest det
 | `analista` agent | Reads the fire data |
 | `check_fires` site action | Computes distance and data age in code, not in the model |
 
-- The agents run in your browser with your own model key.
-- The page answers without a key; only the chat needs one.
+- The agents run in your browser. The site pays for the default model, so no key is needed.
+- You can use your own key instead, in the model settings.
 - For the assistant, your location is rounded to about 10 km first.
 - The assistant never picks a place you did not ask about.
 
@@ -31,7 +31,7 @@ Network: [`focos.hocon`](./public/agentes/focos.hocon). Manifest: [`agent-manife
 
 1. Open https://focosif.vercel.app/agentes
 2. Pick a place and press the check button. No key needed. The page follows your browser language (English or Spanish).
-3. To chat, open **AI model settings**, choose **Google AI Studio** (it has a free tier), create a key there, paste it and select **Save and start**. Then ask: *Is there a fire near Valencia?*
+3. Ask the assistant: *Is there a fire near Valencia?* No key needed.
 
 If there are no active fires that day, tick "Include fires already out".
 

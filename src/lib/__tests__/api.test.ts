@@ -14,6 +14,7 @@ const { clearFiresCache } = await import("@/lib/fires-query");
 const { GET: getFires } = await import("@/app/api/fires/route");
 const { GET: getPoints } = await import("@/app/api/fires/[id]/points/route");
 const { GET: getPlaces } = await import("@/app/api/places/route");
+const { checkRateLimit } = await import("@/lib/rate-limit");
 const { GET: runIngest } = await import("@/app/api/cron/ingest/route");
 
 const request = (path: string, headers = {}) => new NextRequest(`https://focos.test${path}`, { headers });
@@ -110,6 +111,19 @@ describe("FOCOS-6: IP del límite de peticiones", () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response("Invalid MAP_KEY.")));
     await expect(runIngest(request("/api/cron/ingest", authorized))).rejects.toThrow("FIRMS");
     expect((await test.db.select().from(rateLimitBuckets)).map((r) => r.key)).toEqual(["fires:192.0.2.2"]);
+  });
+
+  it("FOCOS-5: los contadores diarios del asistente duran 24 h y después se borran", async () => {
+    await test.db.insert(rateLimitBuckets).values([
+      { key: "day:llm:192.0.2.1", count: 40, windowStart: minutesAgo(23 * 60) },
+      { key: "day:llm:total", count: 500, windowStart: minutesAgo(23 * 60) },
+      { key: "day:llm:192.0.2.2", count: 40, windowStart: minutesAgo(24 * 60 + 1) },
+      { key: "llm:ip:192.0.2.1", windowStart: minutesAgo(61) },
+    ]);
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("Invalid MAP_KEY.")));
+    await expect(runIngest(request("/api/cron/ingest", authorized))).rejects.toThrow("FIRMS");
+    expect((await test.db.select().from(rateLimitBuckets)).map((r) => r.key).sort()).toEqual(["day:llm:192.0.2.1", "day:llm:total"]);
+    expect(await checkRateLimit("day:llm:192.0.2.1", 40, 24 * 60 * 60_000)).toEqual({ allowed: false, count: 41 });
   });
 
   it("sin el secreto no borra nada", async () => {

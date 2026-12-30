@@ -39,9 +39,15 @@ const AgentsContentSecurityPolicy = [
   "object-src 'none'",
 ].join("; ");
 
+const AgentsPageContentSecurityPolicy = AgentsContentSecurityPolicy.replace(
+  "script-src 'self'",
+  // 'unsafe-eval' solo en desarrollo, para la recarga en caliente.
+  `script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""}`,
+);
+
 const nextConfig: NextConfig = {
   async redirects() {
-    return [{ source: "/agentes", destination: "/agentes/index.html", permanent: false }];
+    return [{ source: "/agentes/index.html", destination: "/agentes", permanent: false }];
   },
   async headers() {
     return [
@@ -78,6 +84,11 @@ const nextConfig: NextConfig = {
         // Va después de la regla general: la última CSP gana.
         source: "/agentes/:path*",
         headers: [{ key: "Content-Security-Policy", value: AgentsContentSecurityPolicy }],
+      },
+      {
+        // La página es de Next, que necesita scripts en línea para hidratarse.
+        source: "/agentes",
+        headers: [{ key: "Content-Security-Policy", value: AgentsPageContentSecurityPolicy }],
       },
       {
         // Artefactos públicos de la red: otras webs los descargan desde el navegador.

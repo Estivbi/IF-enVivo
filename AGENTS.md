@@ -66,6 +66,7 @@ Variables en `.env.example`.
 
 - API pública sin autenticación y de solo lectura: `GET /api/fires` y `GET /api/fires/:id/points`, con CORS abierto, y `GET /api/places`, solo para la propia web. Todas con rate limiting.
 - `near` admite un decimal como máximo: la posición exacta no sale del navegador. `/api/cron/ingest` exige `CRON_SECRET`.
+- `POST /api/llm/v1/chat/completions` también es público: solo acepta el origen de la web y tiene límites por IP y al día, porque gasta saldo (ADR 0009).
 - Cero servicios de pago sin un ADR que lo justifique.
 - La detección es siempre automática: sin listas de incendios a mano.
 - Sin niveles de gravedad ni tendencias inventadas, solo activo o inactivo (ADR-0002 y ADR-0004).
@@ -73,6 +74,6 @@ Variables en `.env.example`.
 - GitHub desactiva el cron tras 60 días sin actividad en el repo.
 - Todo cambio en el clustering necesita test antes de mergear.
 - Nominatim: identificarse con `NOMINATIM_USER_AGENT` y no pasar de 1 petición por segundo.
-- `FIRMS_MAP_KEY`, `DATABASE_URL` y `CRON_SECRET` nunca llegan al cliente ni a los logs.
+- `FIRMS_MAP_KEY`, `DATABASE_URL`, `CRON_SECRET` y `LLM_API_KEY` nunca llegan al cliente ni a los logs.
 - Todo cambio en el cron, la API pública o cualquier cosa expuesta sin auth pasa por `seguridad`: sin rutas alternativas a la ingesta sin `CRON_SECRET`, con caché y rate limit que protejan Neon y parámetros validados.
 - Si FIRMS falla, se reintenta o se sirve el último dato bueno; nunca datos inventados.

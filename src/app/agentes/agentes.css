@@ -1,0 +1,32 @@
+/* Resultado de la consulta (lo pinta public/agentes/script.js). */
+#result:not(:empty) { margin-top: 1rem; }
+#result ul { list-style: disc; padding-left: 1.25rem; }
+#result p { margin-top: 0.5rem; font-size: 0.875rem; color: var(--color-gray-400); }
+
+/* Foco visible sobre el fondo oscuro. */
+.agentes :focus-visible { outline-color: var(--color-orange-400); }
+
+/* Tema oscuro anterior a FOCOS-6, cuya parte 2 sustituye esta página. */
+#agent-app {
+  --ns-font: var(--font-geist-sans), system-ui, sans-serif;
+  --ns-bg: var(--color-gray-900);
+  --ns-fg: var(--color-gray-100);
+  --ns-primary: var(--color-orange-700);
+  --ns-accent: var(--color-orange-700);
+  --ns-border: var(--color-gray-700);
+  --ns-panelbg: var(--color-gray-800);
+  --ns-msgbg: var(--color-gray-800);
+  --ns-muted: var(--color-gray-400);
+}
+#agent-app.ns-composed-app [data-ns-slot="chat"] { height: 36rem; }
+#agent-app .ns-chat { background: var(--ns-bg); }
+/* El runtime fija fondo blanco en estas tarjetas; sin esto el texto claro no se lee. */
+#agent-app .ns-anode,
+#agent-app .ns-widget,
+#agent-app .ns-tbox { background: var(--ns-panelbg); }
+/* Herramientas de desarrollo del runtime: no son para el visitante. */
+#agent-app .ns-devtoggle { display: none; }
+/* Objetivos táctiles de 44 px. */
+#agent-app input:not([type="checkbox"], [type="radio"]),
+#agent-app select,
+#agent-app summary { min-height: 2.75rem; }
