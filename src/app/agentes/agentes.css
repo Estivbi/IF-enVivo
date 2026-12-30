@@ -3,7 +3,10 @@
 #result ul { list-style: disc; padding-left: 1.25rem; }
 #result p { margin-top: 0.5rem; font-size: 0.875rem; color: var(--color-gray-400); }
 
-/* Tema del runtime con los tokens de DESIGN.md. */
+/* Foco visible sobre el fondo oscuro. */
+.agentes :focus-visible { outline-color: var(--color-orange-400); }
+
+/* Tema oscuro anterior a FOCOS-6, cuya parte 2 sustituye esta página. */
 #agent-app {
   --ns-font: var(--font-geist-sans), system-ui, sans-serif;
   --ns-bg: var(--color-gray-900);

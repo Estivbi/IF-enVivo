@@ -15,7 +15,7 @@ const control =
 // El contenido lo rellenan los scripts de /agentes/ (ver public/agentes/).
 export default function AgentesPage() {
   return (
-    <div className="min-h-screen bg-gray-950 text-gray-100">
+    <div className="agentes min-h-screen bg-gray-950 text-gray-100">
       <header className="border-b border-gray-800 bg-gray-900">
         <div className="mx-auto flex max-w-3xl items-center justify-between px-4">
           {/* Enlaces normales: al volver aquí los scripts deben cargarse de nuevo. */}
