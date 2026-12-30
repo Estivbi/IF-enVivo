@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db/client";
 import { fireEvents } from "@/db/schema";
+import { countryAt } from "@/lib/country-at";
 import { findFiresCached, parseFiresQuery } from "@/lib/fires-query";
 import { checkRateLimit, clientIp } from "@/lib/rate-limit";
 
@@ -33,6 +34,7 @@ export async function GET(req: NextRequest) {
 
   const { rows, total, truncated, latestDetectionAt } = await findFiresCached(db, parsed.query);
 
+  const { scope } = parsed.query;
   const geojson = {
     type: "FeatureCollection" as const,
     meta: {
@@ -40,6 +42,7 @@ export async function GET(req: NextRequest) {
       latestDetectionAt: latestDetectionAt?.toISOString() ?? null,
       total,
       truncated,
+      ...(scope.kind === "near" && { countryCode: countryAt(scope.lat, scope.lon) }),
     },
     features: rows.map((event) => ({
       type: "Feature" as const,
