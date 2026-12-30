@@ -27,9 +27,12 @@ Queda la parte 2: respuestas de los agentes en el panel y el mapa en `/agentes`,
 - Los mapas de Esri y CARTO tampoco se pueden ver desde el contenedor: revisarlos en la preview.
 - Si el cron de GitHub se para, las IP tampoco se borran.
 - El aviso legal no da un contacto para temas de privacidad.
+- En Martinica no se cita el 112: falta una fuente que lo confirme.
 - Pegado a una frontera, el país puede ser el del pueblo vecino.
 
 ## Revisión tras el merge
 `pr-reviewer` y `seguridad` se pasaron después de mergear la parte 1, no antes como pide el kit. Encontraron el fallo del 112, dos pérdidas de foco, las IP sin borrar y tests que no probaban su criterio. Se corrigen en la rama `focos-6/correcciones`.
+
+Antes de entregar esa rama se pasaron otra vez los dos. `seguridad`, sin bloqueos. `pr-reviewer` pidió decidir el 112 en los territorios de la UE con código propio; también se arregló la ficha del mapa, que se cerraba al pulsarla.
 
 Lo que queda, sin relación directa con el ticket, está en `docs/backlog/FOCOS-8.md`.

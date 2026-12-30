@@ -4,8 +4,8 @@ Detección automática de incendios a partir de datos satelitales (NASA FIRMS/VI
 mostrados en un mapa en tiempo casi real. Genérico: sin listas de incendios
 mantenidas a mano — todo sale de un pipeline de clustering espacio-temporal.
 
-Pipeline de detección + API + frontend — genérico para cualquier incendio en
-España, sin listas mantenidas a mano.
+Pipeline de detección + API + frontend — genérico para cualquier incendio del
+mundo, sin listas mantenidas a mano.
 
 ## Stack
 
