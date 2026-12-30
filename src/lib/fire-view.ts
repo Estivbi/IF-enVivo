@@ -64,7 +64,9 @@ export function boundsAround([lon, lat]: LngLat, km: number): Bounds {
 }
 
 const EU = new Set(
-  "AT BE BG HR CY CZ DK EE FI FR DE GR HU IE IT LV LT LU MT NL PL PT RO SK SI ES SE".split(" "),
+  ("AT BE BG HR CY CZ DK EE FI FR DE GR HU IE IT LV LT LU MT NL PL PT RO SK SI ES SE " +
+    // Territorios con código propio donde está comprobado. No en San Martín (18 y 911) ni en Martinica (sin fuente).
+    "AX GF GP RE YT").split(" "),
 );
 
 /** El 112 solo se cita donde está comprobado; en el resto, el número local. */

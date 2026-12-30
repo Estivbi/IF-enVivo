@@ -198,7 +198,7 @@ export function WorldMap({
 
     let pinned = false;
     // Sin `focusAfterOpen`, pasar el ratón por el mapa no quita el foco del buscador.
-    const popup = new Popup({ closeButton: true, focusAfterOpen: false, offset: 14, className: "fire-popup", maxWidth: "280px" });
+    const popup = new Popup({ closeButton: true, closeOnClick: false, focusAfterOpen: false, offset: 14, className: "fire-popup", maxWidth: "280px" });
     const show = (id: string | undefined, at: LngLat) => {
       const content = id && latest.current.popupFor(id);
       if (content) popup.setLngLat(at).setDOMContent(content).addTo(map);
@@ -223,6 +223,12 @@ export function WorldMap({
         latest.current.onSelect(feature.properties.id);
       });
     }
+
+    map.on("click", (e) => {
+      if (map.queryRenderedFeatures(e.point, { layers: ["fires", "fires-inactive"].filter((id) => map.getLayer(id)) }).length) return;
+      pinned = false;
+      popup.remove();
+    });
 
     let timer: ReturnType<typeof setTimeout> | undefined;
     let moved = false;

@@ -39,7 +39,7 @@ export async function checkRateLimit(key: string): Promise<RateLimitResult> {
 
 /**
  * Borra las IP que ya no hacen falta. La ingesta la llama cada 3-8 h: con una
- * hora de margen, ninguna pasa de las 24 h que promete el aviso legal.
+ * hora de margen, ninguna pasa de las 24 h que indica el aviso legal.
  */
 export async function deleteOldIps(): Promise<void> {
   await db.delete(rateLimitBuckets).where(lt(rateLimitBuckets.windowStart, new Date(Date.now() - KEEP_IPS_MS)));

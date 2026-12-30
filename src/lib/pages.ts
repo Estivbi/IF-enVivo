@@ -164,7 +164,7 @@ export const LEGAL: Record<Locale, PageContent> = {
         body: [
           "FOCOS no tiene registro ni formularios de contacto, y no usa cookies de seguimiento, publicidad ni analítica.",
           [
-            "Dirección IP: se guarda junto a un contador de peticiones, para evitar abusos del servicio, y se borra en menos de 24 horas.",
+            "Dirección IP: se guarda junto a un contador de peticiones, para evitar abusos del servicio, y se borra normalmente en menos de 24 horas desde tu última visita.",
             "País: se deduce de tu conexión para abrir el mapa en él. FOCOS no lo guarda.",
             "Ubicación: solo se pide si pulsas el botón. La posición exacta se queda en el navegador y al servidor se envía redondeada, a unos 10 km.",
             "Búsquedas: el lugar que escribes se envía al servidor para encontrarlo. FOCOS no lo guarda.",
@@ -228,7 +228,7 @@ export const LEGAL: Record<Locale, PageContent> = {
         body: [
           "FOCOS has no accounts or contact forms, and uses no tracking, advertising or analytics cookies.",
           [
-            "IP address: stored next to a request counter, to prevent abuse of the service, and deleted within 24 hours.",
+            "IP address: stored next to a request counter, to prevent abuse of the service, and normally deleted within 24 hours of your last visit.",
             "Country: worked out from your connection to open the map there. FOCOS does not store it.",
             "Location: requested only if you press the button. The exact position stays in your browser and is sent to the server rounded to about 10 km.",
             "Searches: the place you type is sent to the server to find it. FOCOS does not store it.",
