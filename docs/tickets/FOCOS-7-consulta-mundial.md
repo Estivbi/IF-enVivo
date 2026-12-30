@@ -57,6 +57,7 @@ Los dos verificadores se pasaron con contexto limpio antes de la PR. Se corrigi�
 - Un incendio puede seguir activo hasta 48 h: mientras FIRMS lo incluye en su ventana de dos días, no se cierra. Ya pasaba antes.
 - Fuera de España, junto a una frontera, el país puede ser el del pueblo vecino.
 - Una región extranjera poco poblada puede dar una ciudad de otro sitio con ese nombre («Delaware» da la de Ohio); la respuesta siempre dice qué lugar ha usado.
+- Un nombre que solo figura como alternativo puede dar un lugar lejano: «Doñana» da un pueblo de Mozambique y «Moncayo», uno de Filipinas. La respuesta dice cuál ha usado. Conviene preguntar en esos casos.
 - Las regiones se reconocen en inglés (GeoNames) y, las de España, también en español. Con otras puede salir una población que se llame así («Lombardía» da la de México); la respuesta dice cuál ha usado.
 - Con la regla de la décima parte, «León», «Guadalajara» y «Cuenca» van a México y Ecuador sin preguntar. Lo decide Carol.
 - Las coordenadas escritas en el chat sí llegan al proveedor del modelo; el aviso legal pide no escribir datos personales.
