@@ -1,6 +1,6 @@
 # FOCOS-6: asistente integrado en el mapa, en inglés y con recorrido de inicio
 
-**Estado: aprobada por Carol el 29 dic 2026**, con la vista satélite como condición. Sexta versión: se entrega en dos partes, porque FOCOS-7 ya está en `main` y FOCOS-5 no.
+**Estado: aprobada por Carol el 29 dic 2026**, con la vista satélite como condición. Séptima versión: correcciones tras la revisión de la parte 1 (30 dic 2026), pendientes de que Carol las valide en la PR.
 
 ## Contexto
 Carol eligió la propuesta A y después pidió: un aspecto que no parezca hecho por IA, la web en inglés para el jurado, un recorrido de inicio, consulta de incendios de todo el mundo, colores claros y que la web detecte el país de quien entra. Al concurso va FOCOS completo con datos reales, sin web de demo aparte. Diseño: página «Versión 2» del [lienzo](https://claude.ai/artifact/PQ9oktJ5Rub22eSQGE3AeP). Movimiento, satélite, llamas y magnitud: [prueba interactiva](https://claude.ai/artifact/VwjPevGwhf3zJtYMS2Yi8g), que manda sobre el lienzo donde difieran.
@@ -79,6 +79,8 @@ Reglas que se añaden a `DESIGN.md`:
 - **Mapa base:** los dos actuales, satélite de Esri (por defecto) y Positron de CARTO. No se añade proveedor. El globo usa la proyección `globe` de MapLibre, ya instalado en la versión 5.24.
 - **Llamas en el mapa:** imagen animada dibujada dentro de MapLibre (`StyleImageInterface`), no un elemento HTML por incendio, para aguantar los 1.000 de FOCOS-7.
 - **Lugares (FOCOS-7):** las sugerencias salen de `/api/places`. Al elegir una se pide `near` con un decimal como máximo, y la distancia exacta se calcula en el navegador.
+- **País de la posición:** con `near`, `/api/fires` añade `meta.countryCode`, el país del punto ya redondeado (contorno de España y, fuera, la población más cercana). El aviso de emergencias sale de ahí, no del país de la conexión ni del encuadre del mapa. Si no llega, se cita el número local.
+- **IP del límite de peticiones:** cada ingesta borra las que llevan más de una hora sin usarse. La ingesta corre cada 3-8 h, así que ninguna debería durar más de 24 h. El aviso legal lo dice (plazo propuesto, por validar).
 - **Sin nombre:** unos 680 incendios no tienen `name`; se muestran como «Unnamed place» con su país.
 - **Lugar ambiguo:** si `check_fires` devuelve `ambiguous`, el panel muestra los candidatos para elegir. Si lo resuelve solo, muestra el lugar con su región y país (`resolvedPlace`).
 - **Atribución:** «Sobre» y el pie del mapa citan GeoNames (CC BY 4.0).
@@ -86,7 +88,7 @@ Reglas que se añaden a `DESIGN.md`:
 - **Aviso al mapa:** lugar, punto de origen e `id` de los incendios. No sale del navegador ni vuelve al modelo.
 - **Idioma:** `?lang=`, después la elección guardada y después el navegador (español si empieza por `es`; si no, inglés). Los textos de cada incendio se componen en el cliente; el campo `desc` de la API no cambia.
 - **Recorrido:** si se ha visto, se guarda en el navegador. `?tour=1` lo abre siempre.
-- **Cabeceras de `/` y `/agentes`:** solo `worker-src` añade `'self'`. Ninguna de las dos se puede enmarcar.
+- **Cabeceras de `/` y `/agentes`:** en la parte 2, solo `worker-src` añade `'self'`; la parte 1 no cambia las cabeceras. Ninguna de las dos se puede enmarcar.
 
 ## Criterios de aceptación
 1. Dado el mapa a 390, 768 y 1280 px, entonces la barra de pregunta se ve sin desplazarse y no tapa los controles del mapa.
@@ -98,12 +100,12 @@ Reglas que se añaden a `DESIGN.md`:
 7. Dado un 429 o 503 del proxy, o un fallo del motor, entonces el panel lo explica y elegir un lugar sigue funcionando.
 8. Dado «Perth», escrito en el buscador, entonces las sugerencias distinguen los de Australia, Escocia y Canadá por región y país. Dado un nombre que `check_fires` considera ambiguo, entonces el panel ofrece los candidatos.
 9. Dada la primera visita, entonces aparece el recorrido; al saltarlo no vuelve a salir, y se puede reabrir.
-10. Dado un lugar de la UE, entonces el aviso cita el 112; fuera de la UE, el número de emergencias local.
+10. Dado un lugar de la UE, incluidas las islas, o una ubicación en él, entonces el aviso cita el 112; fuera de la UE, el número de emergencias local.
 11. Dado un navegador que no está en español, o `?lang=en`, entonces no queda ningún texto en español en `/`, `/agentes`, «Sobre» y el aviso legal, salvo nombres de lugares, y `lang` del documento es `en`.
 12. Dado un navegador en español, entonces no queda ningún texto en inglés del runtime.
 13. Dado `/agentes`, entonces se ve el mapa y las direcciones públicas de la red siguen respondiendo.
 14. Dado el mapa sin usar los agentes, entonces no se descarga nada de `/agentes/runtime/`.
-15. Dado el teclado, entonces se puede hacer el recorrido, preguntar, leer y cerrar. Escape cierra y devuelve el foco. Las respuestas se anuncian a los lectores de pantalla.
+15. Dado el teclado, entonces se puede hacer el recorrido, preguntar, leer y cerrar. Escape cierra y devuelve el foco. Pasar el ratón por el mapa no lo quita del buscador. Las respuestas se anuncian a los lectores de pantalla.
 16. Dado el mapa movido a otro continente, entonces el mapa y la lista muestran los incendios de esa zona, y avisan si hay más de 1.000.
 17. Dada una conexión desde España, entonces el mapa abre en España sin pedir la ubicación, y «See the whole world» muestra el mundo. Dado un país desconocido, o un fallo al detectarlo, entonces abre con el mundo.
 18. Dado un país sin incendios, entonces la lista lo dice y ofrece ver el mundo.
@@ -113,6 +115,10 @@ Reglas que se añaden a `DESIGN.md`:
 22. Dados 1.000 incendios en pantalla, entonces el mapa se mueve a 30 fotogramas por segundo o más en un portátil normal.
 23. Dado el mapa base caído, entonces los incendios, la lista y la búsqueda siguen funcionando.
 24. Dado el panel y el recorrido, entonces los botones miden al menos 44 px, el contraste cumple AA y con `prefers-reduced-motion` nada se anima.
+
+25. Dada una IP guardada hace más de una hora, entonces la siguiente ingesta la borra, aunque FIRMS falle; las recientes se conservan.
+
+El criterio 22 se mide en un equipo real, porque el contenedor no tiene tarjeta gráfica.
 
 Se prueban con Playwright y el modelo simulado; la lógica sin DOM, con Vitest. Playwright lo añade el primer ticket que lo necesite.
 
