@@ -5,7 +5,7 @@
 
 ## Cómo replicarlo
 1. `npm run dev` y abrir `/agentes`.
-2. Tras cambiar `focos.hocon` o el manifiesto, desde `public/agentes/`:
+2. Tras cambiar `focos.hocon` o el manifiesto, desde `public/agentes/` (un test comprueba que `focos.network.json` coincide con `focos.hocon`):
    `node <skill>/scripts/build_network.mjs focos.hocon --manifest agent-manifest.json`
 
 ## Qué se aprendió

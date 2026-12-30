@@ -10,7 +10,7 @@ Fires around the world, detected automatically from satellite data (NASA FIRMS/V
 
 Live: https://focosif.vercel.app/agentes
 
-Pick a Spanish province capital, or share your location, and see the nearest detected fires and how old the data is.
+Type any city or town in the world, or share your location, and see the nearest detected fires and how old the data is.
 
 ### How it works
 
@@ -23,15 +23,15 @@ Pick a Spanish province capital, or share your location, and see the nearest det
 - The agents run in your browser. The site pays for the default model, so no key is needed.
 - You can use your own key instead, in the model settings.
 - For the assistant, your location is rounded to about 10 km first.
-- The assistant never picks a place you did not ask about.
+- The assistant never picks a place you did not ask about. If several places share the name, it asks which one.
 
 Network: [`focos.hocon`](./public/agentes/focos.hocon). Manifest: [`agent-manifest.json`](./public/agentes/agent-manifest.json).
 
 ### Try it (testing instructions)
 
 1. Open https://focosif.vercel.app/agentes
-2. Pick a place and press the check button. No key needed. The page follows your browser language (English or Spanish).
-3. Ask the assistant: *Is there a fire near Valencia?* No key needed.
+2. Type a place, such as *Perth, Australia*, and press the check button. No key needed. The page follows your browser language (English or Spanish).
+3. Ask the assistant: *Is there a fire near Valencia?* No key needed. There are several, so it asks which one you mean.
 
 If there are no active fires that day, tick "Include fires already out".
 
@@ -56,6 +56,7 @@ Next.js 15, TypeScript, Tailwind, MapLibre GL, Drizzle, Neon Postgres, Vercel. A
   - `?bbox=west,south,east,north`: fires in any area of the world (up to 1,000, strongest first)
   - `?near=lon,lat`: the 50 nearest fires. At most one decimal, so nobody sends an exact position
 - `GET /api/places?q=`: places of the world by name
+  - `&resolve=1`: one place for a name or id, or the candidates if it is ambiguous
 - `GET /api/fires/:id/points`: raw detections of one fire
 
 CORS is open and requests are rate limited.

@@ -1,11 +1,16 @@
-# FOCOS-7: consulta mundial (parte 1, datos y API)
+# FOCOS-7: consulta mundial
 
 ## Qué se construyó
 - Ingesta de todo el mundo cada 20 min (`src/lib/ingest.ts`), con la agrupación y el emparejado sobre una cuadrícula (`src/lib/spatial-grid.ts`).
 - Nombres: Nominatim en España y hasta 10 km fuera (`src/lib/spain.ts`); en el resto, la población más cercana (`src/lib/places.ts`).
 - `GET /api/fires` por zona (`bbox`) y por cercanía (`near`), y `GET /api/places`.
 
-Queda la parte 2, `check_fires` y la red de agentes, que espera a FOCOS-5.
+
+### Parte 2: agentes
+- `check_fires` acepta cualquier lugar (`public/agentes/incendios.js`). `GET /api/places?resolve=1` decide el lugar o devuelve los candidatos.
+- La acción ya no depende de la página: comparten la ubicación y el resultado en `public/agentes/estado.js`.
+- La red deja de hablar solo de España y pide elegir si el nombre es ambiguo.
+- `/agentes` cambia el desplegable de capitales por un campo de texto. El diseño nuevo va en FOCOS-6.
 
 ## Publicarlo
 1. Ejecutar `drizzle/0004_country_code.sql` en el editor SQL de Neon **antes** de mergear. La versión actual de la web sigue funcionando después.
@@ -17,8 +22,20 @@ Si algo falla: `INGEST_AREA=es` en Vercel y redeploy.
 ## Regenerar el listado de lugares
 `scripts/generar-lugares.mjs` con `cities5000.json` (paquete de PyPI `geonamescache` 3.0.2) y `admin1.json` (paquete de npm `cities.json` 1.1.67). Los dos son datos de GeoNames, CC BY 4.0. El contorno de España (`src/data/spain.json`) es el país 724 de `countries-10m.json`, del paquete de npm `world-atlas` 2.0.2, con tres decimales (Natural Earth, dominio público).
 
+## Probar con el modelo real
+Hasta ahora, solo con el modelo simulado. Cuando esté `LLM_API_KEY`:
+1. «¿Hay algún incendio cerca de Valencia?»: pregunta cuál y no da incendios. Al contestar «la de Venezuela», responde sobre esa.
+2. «Is there a fire near Perth, Australia?»: responde en inglés y nombra el lugar con su país.
+3. «¿Hay fuego cerca?» sin lugar: pregunta por uno.
+4. «¿Hay fuego cerca de mi ubicación?» sin compartirla y después de compartirla.
+5. Un lugar inventado: dice que no lo conoce y no lo cambia por otro.
+6. Un lugar fuera de la UE: no da otro número de emergencias inventado.
+7. Medir el gasto por pregunta. El esquema de la acción ya no lleva la lista de capitales, así que debería bajar.
+
 ## Qué se midió
-Con 105.000 detecciones inventadas y repartidas al azar, agrupar tarda 0,3 s y la primera ingesta 28 s contra un Postgres en memoria. Falta medirlo con datos reales y Neon.
+En producción, 29 dic 2026: 80.151 detecciones, 6.134 incendios en 97 países, 9 s, y la base pasó de 10 a 16 MB. Antes, con datos inventados:
+
+Con 105.000 detecciones inventadas y repartidas al azar, agrupar tarda 0,3 s y la primera ingesta 28 s contra un Postgres en memoria. Falta medir la salida de datos de Neon con visitas reales.
 
 ## Qué se aprendió
 - El bloqueo `pg_try_advisory_lock` no protegía: cada consulta HTTP a Neon va en su propia sesión. Ahora lo evita `concurrency` en el workflow; una llamada manual a la vez que el cron podría duplicar incendios.
@@ -34,3 +51,5 @@ Se corrigió que los incendios de la frontera con Portugal salieran como portugu
 - Los puntos guardados antes de partir un incendio extenso siguen en el trozo que conserva el identificador.
 - Un incendio puede seguir activo hasta 48 h: mientras FIRMS lo incluye en su ventana de dos días, no se cierra. Ya pasaba antes.
 - Fuera de España, junto a una frontera, el país puede ser el del pueblo vecino.
+- Una región escrita en un idioma distinto del de GeoNames («Toledo, Castilla-La Mancha») no se reconoce; con el país («Toledo, España») sí.
+- `build_network.mjs --check` no se ha ejecutado en la parte 2: el entorno no llega al repositorio de la skill. `focos.network.json` se generó con el lector HOCON del runtime y un test compara los dos archivos.
