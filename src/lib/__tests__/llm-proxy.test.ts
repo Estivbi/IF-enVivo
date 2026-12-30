@@ -61,14 +61,24 @@ describe("FOCOS-5: proxy del modelo", () => {
     const calls: unknown[][] = [];
     const limit = async (...args: unknown[]) => {
       calls.push(args);
-      return { allowed: !String(args[0]).startsWith("llm:total"), count: 501 };
+      return { allowed: !String(args[0]).startsWith("day:llm:total"), count: 501 };
     };
     const response = await handleChat(request(), { env, limit, fetchFn: provider() });
     expect(response.status).toBe(429);
     expect(response.headers.get("content-type")).toContain("text/plain");
     expect(calls[0].slice(1)).toEqual([20, 60_000]);
     expect(calls[1].slice(1)).toEqual([40, 86_400_000]);
-    expect(calls[2]).toEqual(["llm:total", 500, 86_400_000]);
+    expect(calls[2]).toEqual(["day:llm:total", 500, 86_400_000]);
+  });
+
+  it("los contadores diarios llevan el prefijo que los salva de la limpieza por hora", async () => {
+    const daily: string[] = [];
+    const limit = async (key: string, _max: number, windowMs: number) => {
+      if (windowMs === 86_400_000) daily.push(key);
+      return { allowed: true };
+    };
+    await handleChat(request(), { env, limit, ip: "192.0.2.1", fetchFn: provider() });
+    expect(daily).toEqual(["day:llm:192.0.2.1", "day:llm:total"]);
   });
 
   it("una IP limitada no gasta el cupo de los demás", async () => {
