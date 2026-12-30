@@ -6,8 +6,9 @@ export const state = {
    */
   location: null,
   /**
-   * La página lo asigna para mostrar lo que consulta el asistente.
-   * @type {((result: any) => void) | null}
+   * La página lo asigna para mostrar lo que consulta el asistente: se llama al
+   * empezar y devuelve la función que pinta el resultado.
+   * @type {(() => (result: any) => void) | null}
    */
-  onResult: null,
+  onQuery: null,
 };

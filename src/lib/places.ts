@@ -60,34 +60,47 @@ function data() {
   return cache;
 }
 
-// Formas habituales que no son ni el código ni el nombre oficial.
-const COUNTRY_ALIASES: Record<string, string> = { uk: "GB", usa: "US" };
+// Formas habituales que no son ni el código ni el nombre oficial, ya normalizadas.
+const COUNTRY_ALIASES: Record<string, string> = {
+  uk: "GB", usa: "US", "u s a": "US", eeuu: "US", "ee uu": "US", "united states of america": "US",
+  turkey: "TR", "czech republic": "CZ", "republica checa": "CZ", uae: "AE", eau: "AE",
+  "ivory coast": "CI", korea: "KR", holland: "NL", holanda: "NL", burma: "MM", birmania: "MM",
+  "cape verde": "CV", macedonia: "MK", swaziland: "SZ",
+};
+const MAX_AREAS = 3;
 const countryNames = ["es", "en"].map((lang) => new Intl.DisplayNames([lang], { type: "region" }));
+const areasByCountry = new Map<string, Set<string>>();
 
-function inArea({ place }: Entry, area: string): boolean {
-  if (COUNTRY_ALIASES[area] === place.countryCode) return true;
-  const names = [place.region, place.countryCode, ...countryNames.map((n) => n.of(place.countryCode) ?? "")];
-  return names.some((name) => normalize(name) === area);
+function countryAreas(code: string): Set<string> {
+  let areas = areasByCountry.get(code);
+  if (!areas) {
+    areas = new Set([code, ...countryNames.map((names) => names.of(code) ?? "")].map(normalize));
+    areasByCountry.set(code, areas);
+  }
+  return areas;
 }
 
-/** «Valencia, Venezuela» busca «valencia» y exige que la región o el país sea «venezuela». */
-function match(query: string): { exact: Entry[]; partial: Entry[] } {
+function inArea({ place }: Entry, area: string): boolean {
+  if (Object.hasOwn(COUNTRY_ALIASES, area) && COUNTRY_ALIASES[area] === place.countryCode) return true;
+  return countryAreas(place.countryCode).has(area) || normalize(place.region) === area;
+}
+
+/** «Valencia, Venezuela» busca «valencia» y pide que la región o el país sea «venezuela». */
+function parse(query: string): { name: string; areas: string[] } {
   const [name, ...rest] = query.split(",").map(normalize);
-  const areas = rest.filter(Boolean);
-  const exact: Entry[] = [];
-  const partial: Entry[] = [];
-  if (!name) return { exact, partial };
-  for (const entry of data().entries) {
-    const isExact = entry.names.includes(name);
-    if (!isExact && !entry.names.some((n) => n.startsWith(name))) continue;
-    if (!areas.every((area) => inArea(entry, area))) continue;
-    (isExact ? exact : partial).push(entry);
-  }
-  return { exact, partial };
+  return { name, areas: [...new Set(rest.filter(Boolean))] };
 }
 
 export function searchPlaces(query: string): Place[] {
-  const { exact, partial } = match(query);
+  const { name, areas } = parse(query);
+  if (!name || areas.length > MAX_AREAS) return [];
+  const exact: Entry[] = [];
+  const partial: Entry[] = [];
+  for (const entry of data().entries) {
+    const isExact = entry.names.includes(name);
+    if (!isExact && !entry.names.some((n) => n.startsWith(name))) continue;
+    if (areas.every((area) => inArea(entry, area))) (isExact ? exact : partial).push(entry);
+  }
   return [...exact, ...partial].slice(0, MAX_RESULTS).map((entry) => entry.place);
 }
 
@@ -95,15 +108,47 @@ export function findPlaceById(id: string): Place | null {
   return data().byId.get(id)?.place ?? null;
 }
 
+/**
+ * Lugares que comparten nombre de verdad. GeoNames mezcla traducciones («Londres»)
+ * con nombres antiguos o parecidos: Tijuana figura también como «Zaragoza».
+ */
+function sameName(name: string, matches: Entry[]): Entry[] {
+  const inTitle = (entry: Entry) => ` ${entry.names[0]} `.includes(` ${name} `);
+  const largest = (entries: Entry[]) => entries.filter((e) => e.population >= entries[0].population * AMBIGUOUS_RATIO);
+
+  const own = matches.filter(inTitle);
+  const other = matches.filter((entry) => !inTitle(entry));
+  if (own.length === 0) return largest(other);
+
+  const looksAlike = (entry: Entry) => entry.names[0].slice(0, 3) === name.slice(0, 3);
+  const muchLarger = (entry: Entry) => own[0].population < entry.population * AMBIGUOUS_RATIO;
+  // «Roma» es la de Italia aunque haya otra Roma pequeña.
+  const translated = other.filter((entry) => looksAlike(entry) && muchLarger(entry));
+  if (translated.length > 0) return largest(translated);
+  const rivals = other.filter((entry) => muchLarger(entry) || (looksAlike(entry) && entry.population >= own[0].population * AMBIGUOUS_RATIO));
+  return [...largest(own), ...rivals];
+}
+
 /** Un único lugar para un nombre o un id, o los candidatos si no está claro. */
 export function resolvePlace(query: string): Resolution {
   const byId = findPlaceById(query.trim());
   if (byId) return { kind: "found", place: byId };
-  const [largest, ...others] = match(query).exact;
-  if (!largest) return { kind: "unknown" };
-  const rivals = others.filter((other) => other.population >= largest.population * AMBIGUOUS_RATIO);
-  if (rivals.length === 0) return { kind: "found", place: largest.place };
-  return { kind: "ambiguous", candidates: [largest, ...rivals].slice(0, MAX_CANDIDATES).map((entry) => entry.place) };
+  const { name, areas } = parse(query);
+  if (!name || areas.length > MAX_AREAS) return { kind: "unknown" };
+
+  const named = data().entries.filter((entry) => entry.names.includes(name));
+  const inAreas = named.filter((entry) => areas.every((area) => inArea(entry, area)));
+  if (named.length === 0) return { kind: "unknown" };
+  // El nombre existe, pero no en esa región o país: se pregunta, no se elige.
+  const matches = sameName(name, inAreas.length > 0 ? inAreas : named).map((entry) => entry.place);
+  if (inAreas.length > 0 && matches.length === 1) return { kind: "found", place: matches[0] };
+
+  const labels = new Set<string>();
+  const candidates = matches.filter(({ name: title, region, countryCode }) => {
+    const label = `${title}|${region}|${countryCode}`;
+    return !labels.has(label) && labels.add(label);
+  });
+  return { kind: "ambiguous", candidates: candidates.slice(0, MAX_CANDIDATES) };
 }
 
 const NEAR_KM = 100;

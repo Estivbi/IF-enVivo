@@ -10,9 +10,9 @@ const TEXT = {
     needsKey: "Añade la clave de tu proveedor en los ajustes del modelo, más abajo.",
     broken: "El asistente no ha cargado. Puedes usar la página igualmente.",
     errors: {
-      place: "No encuentro ese lugar. Escribe una ciudad y su país, o comparte tu ubicación.",
+      place: "No encuentro ese lugar. Prueba con una población mayor cercana y su país, o comparte tu ubicación.",
       data: "Los datos no están disponibles ahora mismo.",
-      ambiguous: "Hay varios lugares con ese nombre. ¿Cuál buscas?",
+      ambiguous: "¿Qué lugar buscas? Si no está, añade su región o su país.",
     },
     intro: "Incendios de todo el mundo detectados por satélite. No es un aviso oficial: en una emergencia, llama al 112 en la UE o a tu número de emergencias local.",
     place: "Lugar",
@@ -23,13 +23,16 @@ const TEXT = {
     none: "No hay incendios activos detectados.",
     age: (h) => `Última detección guardada hace ${h} h.`,
     noAge: "No hay detecciones guardadas.",
+    empty: "Escribe antes una ciudad o un pueblo, o comparte tu ubicación.",
+    locating: "Esperando tu ubicación…",
+    located: "Ubicación lista. Pulsa Consultar.",
     unnamed: "Lugar sin nombre",
     active: "activo",
     inactive: "pasado",
     km: (f) => `a ${f.distanceKm} km`,
     denied: "No se ha podido obtener tu ubicación. Escribe un lugar.",
     ask: "Preguntar al asistente",
-    note: "Tus mensajes y el resultado de la consulta van al proveedor del modelo (por defecto, a través de Vercel AI Gateway). Tu ubicación se redondea a unos 10 km antes de calcular lo que ve el asistente. No necesitas clave.",
+    note: "Tus mensajes y el resultado de la consulta van al proveedor del modelo (por defecto, a través de Vercel AI Gateway). Tu ubicación se redondea a unos 10 km antes de salir del navegador. No necesitas clave.",
     loading: "Consultando…",
   },
   en: {
@@ -40,9 +43,9 @@ const TEXT = {
     needsKey: "Add your AI provider key in the model settings below.",
     broken: "The assistant could not load. You can still use the page.",
     errors: {
-      place: "I cannot find that place. Type a city and its country, or share your location.",
+      place: "I cannot find that place. Try a larger town nearby and its country, or share your location.",
       data: "The data is not available right now.",
-      ambiguous: "Several places share that name. Which one?",
+      ambiguous: "Which place do you mean? If it is not here, add its region or country.",
     },
     intro: "Satellite-detected wildfires around the world. Not an official alert: in an emergency, call 112 in the EU or your local emergency number.",
     place: "Place",
@@ -53,13 +56,16 @@ const TEXT = {
     none: "No active fires detected.",
     age: (h) => `Latest stored detection ${h} h ago.`,
     noAge: "No stored detections.",
+    empty: "Type a city or town first, or share your location.",
+    locating: "Waiting for your location…",
+    located: "Location ready. Press Check.",
     unnamed: "Unnamed place",
     active: "active",
     inactive: "past",
     km: (f) => `${f.distanceKm} km away`,
     denied: "Your location is not available. Type a place.",
     ask: "Ask the assistant",
-    note: "Your messages and the query result go to the model provider (through Vercel AI Gateway by default). Your location is rounded to about 10 km before computing what the assistant sees. No key needed.",
+    note: "Your messages and the query result go to the model provider (through Vercel AI Gateway by default). Your location is rounded to about 10 km before it leaves the browser. No key needed.",
     loading: "Checking…",
   },
 };
@@ -86,19 +92,35 @@ class Page {
       event.preventDefault();
       this.query();
     });
-    state.onResult = (result) => {
-      this.turn += 1;
-      this.render(result);
+    state.onQuery = () => {
+      const isLatest = this.begin(this.text.loading);
+      return (result) => isLatest() && this.render(result);
     };
   }
 
+  /** Empieza una operación. Lo que devuelve dice si sigue siendo la última. */
+  begin(message) {
+    this.turn += 1;
+    const { turn } = this;
+    this.show(message);
+    return () => turn === this.turn;
+  }
+
   share() {
-    const denied = () => this.show(this.text.denied);
-    if (!navigator.geolocation) return denied();
-    navigator.geolocation.getCurrentPosition(({ coords }) => {
-      state.location = [coords.longitude, coords.latitude];
-      this.choose("mi-ubicacion", this.text.mine);
-    }, denied);
+    if (!navigator.geolocation) return this.show(this.text.denied);
+    const isLatest = this.begin(this.text.locating);
+    const before = this.input.value;
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => {
+        state.location = [coords.longitude, coords.latitude];
+        if (!isLatest()) return;
+        // Mientras esperaba el permiso ha escrito otro lugar: se respeta.
+        if (this.input.value !== before) return this.show("");
+        this.choose("mi-ubicacion", this.text.mine);
+        this.show(this.text.located);
+      },
+      () => isLatest() && this.show(this.text.denied),
+    );
   }
 
   choose(place, label) {
@@ -107,16 +129,19 @@ class Page {
   }
 
   async query() {
-    this.turn += 1;
-    const { turn } = this;
-    this.show(this.text.loading);
+    const place = this.choice ?? this.input.value;
+    if (!place.trim()) {
+      this.begin(this.text.empty);
+      return;
+    }
+    const isLatest = this.begin(this.text.loading);
     const result = await checkFires({
-      place: this.choice ?? this.input.value,
+      place,
       location: state.location,
       includePast: document.querySelector("#past").checked,
     });
     // Una respuesta que llega tarde no tapa la última.
-    if (turn === this.turn) this.render(result);
+    if (isLatest()) this.render(result);
   }
 
   show(message) {

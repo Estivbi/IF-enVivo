@@ -46,6 +46,9 @@ export function approximate(origin) {
   return origin && [Math.round(origin[0] * 10) / 10, Math.round(origin[1] * 10) / 10];
 }
 
+/** Coordenadas escritas a mano: no se envían, podrían ser la posición exacta. */
+const looksLikeCoordinates = (text) => /\d[.,]\s?\d|°/.test(text) || (!/\p{L}/u.test(text) && !/^\d+$/.test(text));
+
 const failure = (reason, code = "data", extra = {}) => ({ ok: false, code, reason, ...extra, notice: NOTICE });
 
 const withoutCoords = ({ id, name, region, countryCode }) => ({ id, name, region, countryCode });
@@ -67,7 +70,7 @@ async function locate(place, location, fetchFn) {
       ? { origin: location, resolvedPlace: { name: MY_LOCATION, region: null, countryCode: null } }
       : { error: failure("La persona no ha compartido su ubicación en la página.", "place") };
   }
-  if (query.length < 2 || query.length > 80) {
+  if (query.length < 2 || query.length > 80 || looksLikeCoordinates(query)) {
     return { error: failure("Falta el lugar: escribe una población o comparte tu ubicación en la página.", "place") };
   }
   const answer = await readJson(fetchFn, `/api/places?resolve=1&q=${encodeURIComponent(query)}`);
@@ -77,7 +80,7 @@ async function locate(place, location, fetchFn) {
   }
   if (answer?.kind === "ambiguous" && Array.isArray(answer.candidates)) {
     const candidates = answer.candidates.map(withoutCoords);
-    return { error: failure("Hay varios lugares con ese nombre: hay que elegir uno.", "ambiguous", { candidates }) };
+    return { error: failure("No está claro qué lugar es: hay que elegir uno.", "ambiguous", { candidates }) };
   }
   if (answer?.kind === "unknown") {
     return { error: failure("No se conoce ese lugar. Prueba con una población cercana y su país.", "place") };
@@ -124,7 +127,7 @@ export async function checkFires({
     resolvedPlace: { ...resolvedPlace, countryCode: resolvedPlace.countryCode ?? data.meta.countryCode ?? null },
     fires,
     latestDetectionAt: latest,
-    dataAgeHours: latest ? Math.floor((now.getTime() - Date.parse(latest)) / 3_600_000) : null,
+    dataAgeHours: latest ? Math.max(0, Math.floor((now.getTime() - Date.parse(latest)) / 3_600_000)) : null,
     includesPast: includePast,
     notice: NOTICE,
   };
