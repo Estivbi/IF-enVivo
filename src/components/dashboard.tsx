@@ -18,7 +18,7 @@ import type { FireEventCollection, FireEventFeature, HotspotPointCollection } fr
 const POLL_INTERVAL_MS = 5 * 60 * 1000;
 const NO_FIRES: FireEventFeature[] = [];
 
-type FiresResponse = FireEventCollection & { meta?: { total?: number; truncated?: boolean } };
+type FiresResponse = FireEventCollection & { meta?: { total?: number; truncated?: boolean; countryCode?: string | null } };
 type ChosenPlace = MapPlace & { countryCode: string | null };
 
 async function getJson<T>(url: string, signal: AbortSignal): Promise<T> {
@@ -26,8 +26,6 @@ async function getJson<T>(url: string, signal: AbortSignal): Promise<T> {
   if (!res.ok) throw new Error(`${url}: ${res.status}`);
   return (await res.json()) as T;
 }
-
-const inside = ([lon, lat]: LngLat, b: Bounds) => lon >= b.west && lon <= b.east && lat >= b.south && lat <= b.north;
 
 export function Dashboard({
   locale,
@@ -57,11 +55,13 @@ export function Dashboard({
 
   const [place, setPlace] = useState<ChosenPlace | null>(null);
   const [nearby, setNearby] = useState<FireEventFeature[] | null>(null);
+  const [nearbyCountry, setNearbyCountry] = useState<string | null>(null);
   const [nearbyFailed, setNearbyFailed] = useState(false);
   const [locating, setLocating] = useState(false);
   const [locationError, setLocationError] = useState<string | null>(null);
 
   const searchRef = useRef<HTMLInputElement>(null);
+  const listButtonRef = useRef<HTMLButtonElement>(null);
   const listRef = useRef<HTMLElement>(null);
 
   const endIntro = useCallback(() => {
@@ -119,9 +119,10 @@ export function Dashboard({
   useEffect(() => {
     if (!place) return;
     const controller = new AbortController();
-    getJson<FireEventCollection>(`/api/fires?near=${nearParam(place.coords)}`, controller.signal).then(
-      ({ features }) => {
+    getJson<FiresResponse>(`/api/fires?near=${nearParam(place.coords)}`, controller.signal).then(
+      ({ features, meta }) => {
         setNearby(features);
+        setNearbyCountry(meta?.countryCode ?? null);
         const km = answerFor(place.coords, features)?.nearest.km ?? 0;
         const radiusKm = km <= NEARBY_KM ? NEARBY_KM * 1.1 : Math.min(3000, km * 1.15);
         setFocus({ kind: "place", center: place.coords, radiusKm });
@@ -134,6 +135,7 @@ export function Dashboard({
   function clearPlace() {
     setPlace(null);
     setNearby(null);
+    setNearbyCountry(null);
     setNearbyFailed(false);
   }
 
@@ -141,6 +143,7 @@ export function Dashboard({
     setLocationError(null);
     setSelected(null);
     setNearby(null);
+    setNearbyCountry(null);
     setNearbyFailed(false);
     setPlace(next);
     setArea("map");
@@ -155,7 +158,7 @@ export function Dashboard({
       ({ coords }) => {
         setLocating(false);
         const here: LngLat = [coords.longitude, coords.latitude];
-        choosePlace({ name: "", coords: here, countryCode: bounds && inside(here, bounds) ? country : null });
+        choosePlace({ name: "", coords: here, countryCode: null });
       },
       (error) => {
         setLocating(false);
@@ -201,7 +204,7 @@ export function Dashboard({
     const fire = all.get(id);
     if (!fire) return;
     setSelected(fire);
-    setListOpen(false);
+    if (listOpen) closeList();
     setFocus({ kind: "fire", center: fire.geometry.coordinates });
   }
 
@@ -232,7 +235,7 @@ export function Dashboard({
       if (e.key !== "Escape") return;
       if (intro) endIntro();
       else if (tour) closeTour();
-      else if (listOpen) setListOpen(false);
+      else if (listOpen) closeList();
       else if (place) {
         clearPlace();
         searchRef.current?.focus();
@@ -245,6 +248,11 @@ export function Dashboard({
   useEffect(() => {
     if (listOpen) listRef.current?.focus();
   }, [listOpen]);
+
+  function closeList() {
+    setListOpen(false);
+    listButtonRef.current?.focus();
+  }
 
   const answer: AnswerState = nearbyFailed
     ? { status: "failed" }
@@ -284,7 +292,7 @@ export function Dashboard({
                   </a>
                 ))}
               </nav>
-              <button type="button" onClick={() => setListOpen(false)} className="link min-h-11 text-sm lg:hidden">
+              <button type="button" onClick={closeList} className="link min-h-11 text-sm lg:hidden">
                 {t.list.close}
               </button>
             </div>
@@ -292,7 +300,7 @@ export function Dashboard({
               {t.lead} <strong className="font-medium text-fire">{t.notOfficial}</strong>
             </p>
             <h2 className="px-4 pb-2.5 text-[13px] font-medium text-ink-soft">
-              {place ? t.list.byDistance(place.name || t.answer.here) : t.list.title}
+              {place && nearby ? t.list.byDistance(place.name || t.answer.here) : t.list.title}
             </h2>
             <div className="flex-1 lg:min-h-40 lg:overflow-y-auto">
               {!fires && !failed && <p className="px-4 py-3 text-sm text-ink-soft">{t.list.loading}</p>}
@@ -325,7 +333,7 @@ export function Dashboard({
               locating={locating}
               message={locationError}
             >
-              <button type="button" onClick={() => setListOpen(true)} aria-expanded={listOpen} aria-controls="fire-list" className="btn lg:hidden">
+              <button ref={listButtonRef} type="button" onClick={() => setListOpen(true)} aria-expanded={listOpen} aria-controls="fire-list" className="btn lg:hidden">
                 {t.list.open}
               </button>
             </PlaceSearch>
@@ -347,7 +355,7 @@ export function Dashboard({
 
       <main
         id="main-content"
-        className={`absolute bg-[#0b1512] ${
+        className={`absolute bg-space ${
           intro
             ? "inset-0"
             : `inset-x-0 top-12 lg:bottom-0 lg:left-80 lg:top-[116px] ${place ? "bottom-[calc(132px+40%)] lg:right-95" : "bottom-[132px]"}`
@@ -383,6 +391,9 @@ export function Dashboard({
             <button type="button" onClick={() => setAttempt(attempt + 1)} className="btn">{t.list.retry}</button>
           </div>
         )}
+        {!intro && fires && rows.length === 0 && !tour && (
+          <p className="absolute bottom-16 left-3 z-10 rounded bg-white px-2.5 py-1.5 text-[13px] text-ink-mid lg:hidden">{t.list.empty}</p>
+        )}
         {!intro && truncated && !tour && (
           <p className="absolute bottom-16 left-3 z-10 max-w-[calc(100%-5rem)] lg:bottom-3 rounded bg-white px-2.5 py-1.5 text-[13px] text-ink-mid">
             {t.view.strongest((fires?.features.length ?? 0).toLocaleString(locale), total.toLocaleString(locale))}
@@ -396,7 +407,7 @@ export function Dashboard({
           t={t.answer}
           locale={locale}
           place={place.name || t.answer.here}
-          countryCode={place.countryCode}
+          countryCode={place.countryCode ?? nearbyCountry}
           state={answer}
           nameOf={(fire) => fireName(fire.properties, t)}
           onClose={() => {

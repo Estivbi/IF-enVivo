@@ -108,12 +108,14 @@ export function WorldMap({
   const [overlays, setOverlays] = useState<ReadonlySet<OverlayId>>(new Set());
   // Solo se vuela tras la entrada o por algo que haga la persona.
   const flies = useRef(intro);
+  const [streetsFailed, setStreetsFailed] = useState(false);
+  const styleRequest = useRef(0);
   const [failed, setFailed] = useState(false);
 
   // `style.load` llega tarde y se repite al cambiar de mapa: lee siempre lo último.
-  const latest = useRef({ fires, selectedId, points, place, focus, intro, overlays, onIntroEnd, onSelect, onView, popupFor });
+  const latest = useRef({ t, fires, selectedId, points, place, focus, intro, overlays, onIntroEnd, onSelect, onView, popupFor });
   useEffect(() => {
-    latest.current = { fires, selectedId, points, place, focus, intro, overlays, onIntroEnd, onSelect, onView, popupFor };
+    latest.current = { t, fires, selectedId, points, place, focus, intro, overlays, onIntroEnd, onSelect, onView, popupFor };
   });
 
   useEffect(() => {
@@ -126,13 +128,19 @@ export function WorldMap({
         style: SATELLITE_STYLE,
         center: [-60, 15],
         zoom: 1,
+        locale: {
+          "Map.Title": latest.current.t.map.label,
+          "NavigationControl.ZoomIn": latest.current.t.map.zoomIn,
+          "NavigationControl.ZoomOut": latest.current.t.map.zoomOut,
+          "AttributionControl.ToggleAttribution": latest.current.t.map.credits,
+          "Popup.Close": latest.current.t.map.closePopup,
+        },
         attributionControl: { compact: true, customAttribution: "NASA FIRMS, GeoNames, OpenStreetMap" },
       });
     } catch {
       // Sin WebGL no hay mapa, pero la lista y el buscador siguen funcionando.
       setFailed(true);
-      latest.current.onView(WORLD_VIEW, false);
-      latest.current.onIntroEnd();
+      if (latest.current.intro) latest.current.onIntroEnd();
       return;
     }
     mapRef.current = map;
@@ -188,7 +196,9 @@ export function WorldMap({
       });
     });
 
-    const popup = new Popup({ closeButton: true, offset: 14, className: "fire-popup", maxWidth: "280px" });
+    let pinned = false;
+    // Sin `focusAfterOpen`, pasar el ratón por el mapa no quita el foco del buscador.
+    const popup = new Popup({ closeButton: true, focusAfterOpen: false, offset: 14, className: "fire-popup", maxWidth: "280px" });
     const show = (id: string | undefined, at: LngLat) => {
       const content = id && latest.current.popupFor(id);
       if (content) popup.setLngLat(at).setDOMContent(content).addTo(map);
@@ -197,16 +207,19 @@ export function WorldMap({
       map.on("mouseenter", layer, (e) => {
         map.getCanvas().style.cursor = "pointer";
         const feature = e.features?.[0];
+        pinned = false;
         if (feature) show(feature.properties.id, (feature.geometry as GeoJSON.Point).coordinates as LngLat);
       });
       map.on("mouseleave", layer, () => {
         map.getCanvas().style.cursor = "";
-        popup.remove();
+        // Con un clic, la ficha se queda para poder usar su enlace.
+        if (!pinned) popup.remove();
       });
       map.on("click", layer, (e) => {
         const feature = e.features?.[0];
         if (!feature) return;
         show(feature.properties.id, (feature.geometry as GeoJSON.Point).coordinates as LngLat);
+        pinned = true;
         latest.current.onSelect(feature.properties.id);
       });
     }
@@ -258,7 +271,16 @@ export function WorldMap({
 
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || intro) return;
+    if (intro) return;
+    if (!map) {
+      // Sin mapa, la lista sigue a lo que se pide ver.
+      if (focus.kind === "world") latest.current.onView(WORLD_VIEW, false);
+      else if (focus.kind !== "fire") {
+        const area = focus.kind === "bounds" ? focus.bounds : boundsAround(focus.center, focus.radiusKm);
+        latest.current.onView(viewParam(area), false);
+      }
+      return;
+    }
     map.setPadding({ left: 0, top: 0, right: 0, bottom: 0 });
     map.resize();
     const duration = reducedMotion() || !flies.current ? 0 : FLIGHT_MS;
@@ -306,17 +328,22 @@ export function WorldMap({
   }, [place]);
 
   async function changeBasemap(next: "satellite" | "streets") {
+    const request = ++styleRequest.current;
+    setStreetsFailed(false);
     if (next === basemap) return;
     let style = SATELLITE_STYLE;
     if (next === "streets") {
       // Con un estilo que no carga, MapLibre borraría también los incendios.
       try {
         const res = await fetch(STREETS_STYLE);
-        if (!res.ok) return;
+        if (!res.ok) throw new Error(String(res.status));
         style = (await res.json()) as StyleSpecification;
       } catch {
+        if (request === styleRequest.current) setStreetsFailed(true);
         return;
       }
+      // Mientras llegaba se ha pedido otro mapa.
+      if (request !== styleRequest.current || !mapRef.current) return;
     }
     setBasemap(next);
     mapRef.current?.setStyle(style, { diff: false });
@@ -357,6 +384,7 @@ export function WorldMap({
               </button>
             ))}
           </div>
+          {streetsFailed && <p role="status" className="max-w-64 rounded border border-field bg-white px-3 py-2 text-sm">{t.map.streetsFailed}</p>}
           <details className="max-w-64 rounded border border-field bg-white text-sm">
             <summary className="flex min-h-11 cursor-pointer items-center justify-end px-3.5 font-medium">{t.map.layers}</summary>
             <div className="border-t border-line p-3">
