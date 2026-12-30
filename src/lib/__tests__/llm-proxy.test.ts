@@ -181,4 +181,28 @@ describe("FOCOS-5: proxy del modelo", () => {
     await handleChat(request(), { env, limit, ip, fetchFn: provider() });
     expect(keys).toEqual([`llm:ip:${network}`, `day:llm:${network}`, "day:llm:total"]);
   });
+
+  it.each([
+    ["que crece al reenviarla", `[${Array(15_000).fill("1e20").join(",")}]`, 413],
+    ["demasiado anidada", `${"[".repeat(20_000)}${"]".repeat(20_000)}`, 400],
+  ])("rechaza una petición %s sin gastar cupo", async (_name, value, status) => {
+    const fetchFn = provider();
+    const limit = vi.fn(allow);
+    const payload = `{"messages":[{"role":"user","content":"hola"}],"tools":[{"type":"function","function":{"name":"analista","parameters":{"a":${value}}}}]}`;
+    expect(payload.length).toBeLessThan(64 * 1024);
+    const response = await handleChat(request(payload), { env, limit, fetchFn });
+    expect(response.status).toBe(status);
+    expect(limit).not.toHaveBeenCalled();
+    expect(fetchFn).not.toHaveBeenCalled();
+  });
+
+  it("si el cuerpo se corta, responde 400", async () => {
+    const cut = new Request("https://focos.test/api/llm/v1/chat/completions", {
+      method: "POST",
+      headers: { origin: "https://focos.test" },
+      body: new ReadableStream({ start: (controller) => controller.error(new Error("cortado")) }),
+      duplex: "half",
+    } as RequestInit);
+    expect((await handleChat(cut, { env, limit: allow, fetchFn: provider() })).status).toBe(400);
+  });
 });
